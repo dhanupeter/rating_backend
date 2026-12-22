@@ -14,6 +14,8 @@ builder.Services.AddSingleton<INotificationService, FirebaseNotificationService>
 builder.Services.AddSingleton<ILocationService, GeoapifyLocationService>();
 builder.Services.AddSingleton<IAuditLogService, AuditLogService>();
 builder.Services.AddSingleton<GooglePlacesService>();
+builder.Services.AddSingleton<IEmailOtpService, EmailOtpService>();
+builder.Services.AddSingleton<IBigQueryAnalyticsService, BigQueryAnalyticsService>();
 
 // CORS configuration for Flutter mobile & web clients
 builder.Services.AddCors(options =>
@@ -36,6 +38,7 @@ app.UseSwaggerUI(c =>
 });
 
 app.UseCors("AllowAll");
+app.UseMiddleware<Rating.API.Middleware.AuthGuardMiddleware>();
 app.UseAuthorization();
 
 // Root & Health Endpoints
