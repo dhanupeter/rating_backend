@@ -1,0 +1,169 @@
+name: Build & Deploy Rating Backend to VM
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+jobs:
+  build-and-verify:
+    name: Build .NET 8 API & Verify Docker Image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore & build Rating.API
+        run: |
+          dotnet restore Rating.API/Rating.API.csproj
+          dotnet build Rating.API/Rating.API.csproj -c Release --no-restore
+
+      - name: Verify Docker image builds cleanly
+        run: |
+          docker build -t rating-api:ci .
+
+  deploy-to-vm:
+    name: Deploy to connectnexa-india VM (port 8085)
+    needs: build-and-verify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate required secrets
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_VM_ZONE: ${{ secrets.GCP_VM_ZONE }}
+        run: |
+          missing=0
+          for var in GCP_SA_KEY GCP_PROJECT_ID GCP_VM_ZONE; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing required repository secret: $var"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Add GCP_SA_KEY, GCP_PROJECT_ID, and GCP_VM_ZONE under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up gcloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy latest Docker container on VM
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_VM_ZONE: ${{ secrets.GCP_VM_ZONE }}
+          GCP_VM_NAME: ${{ secrets.GCP_VM_NAME || 'connectnexa-india' }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
+        run: |
+          cat <<'REMOTE_EOF' > /tmp/remote_deploy.sh
+          set -euo pipefail
+
+          REPO_URL="https://github.com/dhanupeter/rating_backend.git"
+          APP_DIR=""
+          for candidate in "$HOME/rating_backend" "/opt/rating_backend" "/srv/rating_backend"; do
+            if [ -d "$candidate/.git" ]; then
+              APP_DIR="$candidate"
+              break
+            fi
+          done
+
+          if [ -z "$APP_DIR" ]; then
+            APP_DIR="$HOME/rating_backend"
+            echo "Cloning $REPO_URL into $APP_DIR..."
+            git clone --branch main "$REPO_URL" "$APP_DIR"
+          else
+            echo "Updating existing repo in $APP_DIR..."
+            git -C "$APP_DIR" fetch origin main
+            git -C "$APP_DIR" reset --hard origin/main
+          fi
+
+          cd "$APP_DIR"
+
+          echo "Building Docker image rating-api:latest..."
+          sudo docker build -t rating-api:latest .
+
+          # Detect existing container on port 8085 or named rating-api / rating-backend
+          EXISTING_ID=$(sudo docker ps -a --format '{{.ID}} {{.Names}} {{.Ports}}' | awk '/:8085->|rating-api|rating-backend/ {print $1; exit}')
+          EXTRA_ARGS=()
+
+          if [ -n "$EXISTING_ID" ]; then
+            echo "Inspecting existing container ($EXISTING_ID) to preserve mounts & env vars..."
+            while IFS= read -r mount; do
+              [ -n "$mount" ] && EXTRA_ARGS+=("-v" "$mount")
+            done < <(sudo docker inspect -f '{{range .Mounts}}{{if eq .Type "bind"}}{{.Source}}:{{.Destination}}{{if not .RW}}:ro{{end}}{{"\n"}}{{end}}{{end}}' "$EXISTING_ID")
+
+            while IFS= read -r envvar; do
+              case "$envvar" in
+                PATH=*|HOME=*|HOSTNAME=*|ASPNETCORE_URLS=*|DOTNET_*|ASPNET_*) ;;
+                *=*) EXTRA_ARGS+=("-e" "$envvar") ;;
+              esac
+            done < <(sudo docker inspect -f '{{range .Config.Env}}{{.}}{{"\n"}}{{end}}' "$EXISTING_ID")
+
+            echo "Stopping & removing previous container ($EXISTING_ID)..."
+            sudo docker rm -f "$EXISTING_ID"
+          fi
+
+          # Ensure container name rating-api is free
+          sudo docker rm -f rating-api 2>/dev/null || true
+
+          echo "Starting fresh rating-api container on port 8085 -> 8080..."
+          sudo docker run -d \
+            --name rating-api \
+            --restart unless-stopped \
+            -p 8085:8080 \
+            -e ASPNETCORE_URLS=http://0.0.0.0:8080 \
+            -e Firebase__ProjectId=rating-495c2 \
+            -e BigQuery__ProjectId=rating-495c2 \
+            "${EXTRA_ARGS[@]}" \
+            rating-api:latest
+
+          echo "Waiting for health check on http://127.0.0.1:8085/health ..."
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:8085/health; then
+              echo ""
+              echo "Health check passed!"
+              break
+            fi
+            if [ "$i" -eq 15 ]; then
+              echo "Health check failed! Container logs:"
+              sudo docker logs --tail 60 rating-api
+              exit 1
+            fi
+            sleep 2
+          done
+
+          sudo docker image prune -f
+          REMOTE_EOF
+
+          gcloud compute ssh "$GCP_VM_NAME" \
+            --project="$GCP_PROJECT_ID" \
+            --zone="$GCP_VM_ZONE" \
+            --quiet \
+            --ssh-flag="-o StrictHostKeyChecking=no" \
+            --command="bash -s" < /tmp/remote_deploy.sh || \
+          gcloud compute ssh "$GCP_VM_NAME" \
+            --project="$GCP_PROJECT_ID" \
+            --zone="$GCP_VM_ZONE" \
+            --tunnel-through-iap \
+            --quiet \
+            --ssh-flag="-o StrictHostKeyChecking=no" \
+            --command="bash -s" < /tmp/remote_deploy.sh
+
+      - name: Verify public API health endpoint
+        run: |
+          curl -fsS --max-time 15 http://35.207.243.255:8085/health || echo "Warning: public health check timed out (check firewall if needed)"
