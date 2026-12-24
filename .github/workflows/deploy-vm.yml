@@ -82,7 +82,7 @@ jobs:
             FOUND=""
             for proj in "${PROJECTS_TO_CHECK[@]}"; do
               echo "Checking Compute Engine VMs in project: $proj"
-              LIST=$(gcloud compute instances list --project="$proj" --format="csv[no-heading](name,zone.basename(),networkInterfaces[0].accessConfigs[0].natIP)" 2>/dev/null || true)
+              LIST=$(gcloud compute instances list --project="$proj" --format="csv[no-heading](name,zone.basename(),networkInterfaces[0].accessConfigs[0].natIP)" || true)
               if [ -n "$LIST" ]; then
                 echo "Found VMs in $proj:"
                 echo "$LIST"
