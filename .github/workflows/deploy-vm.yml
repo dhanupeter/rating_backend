@@ -66,10 +66,15 @@ jobs:
           NAME="${CFG_NAME:-connectnexa-india}"
 
           if [ -z "$ZONE" ]; then
-            echo "Auto-discovering VM ($NAME / 35.207.243.255) in project $PROJECT..."
-            PROJECTS_TO_CHECK=("$PROJECT")
+            echo "Auto-discovering VM ($NAME / 35.207.243.255)..."
+            PROJECTS_TO_CHECK=()
+            for p in "$PROJECT" "projecct1-434f1" "event-506117" "rating-495c2"; do
+              if [ -n "$p" ] && [[ ! " ${PROJECTS_TO_CHECK[*]} " =~ " $p " ]]; then
+                PROJECTS_TO_CHECK+=("$p")
+              fi
+            done
             while IFS= read -r p; do
-              if [ -n "$p" ] && [ "$p" != "$PROJECT" ]; then
+              if [ -n "$p" ] && [[ ! " ${PROJECTS_TO_CHECK[*]} " =~ " $p " ]]; then
                 PROJECTS_TO_CHECK+=("$p")
               fi
             done < <(gcloud projects list --format="value(projectId)" 2>/dev/null || true)
