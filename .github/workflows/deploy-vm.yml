@@ -40,18 +40,9 @@ jobs:
       - name: Validate required secrets
         env:
           GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
-          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
-          GCP_VM_ZONE: ${{ secrets.GCP_VM_ZONE }}
         run: |
-          missing=0
-          for var in GCP_SA_KEY GCP_PROJECT_ID GCP_VM_ZONE; do
-            if [ -z "${!var}" ]; then
-              echo "::error::Missing required repository secret: $var"
-              missing=1
-            fi
-          done
-          if [ "$missing" -ne 0 ]; then
-            echo "Add GCP_SA_KEY, GCP_PROJECT_ID, and GCP_VM_ZONE under Settings -> Secrets and variables -> Actions."
+          if [ -z "$GCP_SA_KEY" ]; then
+            echo "::error::Missing required repository secret: GCP_SA_KEY"
             exit 1
           fi
 
@@ -63,11 +54,61 @@ jobs:
       - name: Set up gcloud CLI
         uses: google-github-actions/setup-gcloud@v2
 
+      - name: Discover VM name, zone, and project
+        id: vm
+        env:
+          CFG_PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+          CFG_ZONE: ${{ secrets.GCP_VM_ZONE }}
+          CFG_NAME: ${{ secrets.GCP_VM_NAME }}
+        run: |
+          PROJECT="${CFG_PROJECT:-$(gcloud config get-value project 2>/dev/null || true)}"
+          ZONE="${CFG_ZONE:-}"
+          NAME="${CFG_NAME:-connectnexa-india}"
+
+          if [ -z "$ZONE" ]; then
+            echo "Auto-discovering VM ($NAME / 35.207.243.255) in project $PROJECT..."
+            PROJECTS_TO_CHECK=("$PROJECT")
+            while IFS= read -r p; do
+              if [ -n "$p" ] && [ "$p" != "$PROJECT" ]; then
+                PROJECTS_TO_CHECK+=("$p")
+              fi
+            done < <(gcloud projects list --format="value(projectId)" 2>/dev/null || true)
+
+            FOUND=""
+            for proj in "${PROJECTS_TO_CHECK[@]}"; do
+              echo "Checking Compute Engine VMs in project: $proj"
+              LIST=$(gcloud compute instances list --project="$proj" --format="csv[no-heading](name,zone.basename(),networkInterfaces[0].accessConfigs[0].natIP)" 2>/dev/null || true)
+              if [ -n "$LIST" ]; then
+                echo "Found VMs in $proj:"
+                echo "$LIST"
+                MATCH=$(echo "$LIST" | awk -F',' -v target="$NAME" '$1 == target || $3 == "35.207.243.255" {print $1","$2; exit}')
+                if [ -n "$MATCH" ]; then
+                  PROJECT="$proj"
+                  NAME="${MATCH%%,*}"
+                  ZONE="${MATCH##*,}"
+                  FOUND="1"
+                  break
+                fi
+              fi
+            done
+
+            if [ -z "$FOUND" ]; then
+              echo "::error::Could not find VM '$NAME' (IP 35.207.243.255) in any project accessible to this service account (${PROJECTS_TO_CHECK[*]})."
+              echo "If connectnexa-india is in another GCP project (e.g. projecct1-434f1 or event-506117), grant this service account 'Compute Instance Admin (v1)' + 'Service Account User' in that project (or set GCP_PROJECT_ID & GCP_VM_ZONE secrets)."
+              exit 1
+            fi
+          fi
+
+          echo "Selected VM: $NAME (zone=$ZONE, project=$PROJECT)"
+          echo "project=$PROJECT" >> "$GITHUB_OUTPUT"
+          echo "zone=$ZONE" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
       - name: Deploy latest Docker container on VM
         env:
-          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
-          GCP_VM_ZONE: ${{ secrets.GCP_VM_ZONE }}
-          GCP_VM_NAME: ${{ secrets.GCP_VM_NAME || 'connectnexa-india' }}
+          GCP_PROJECT_ID: ${{ steps.vm.outputs.project }}
+          GCP_VM_ZONE: ${{ steps.vm.outputs.zone }}
+          GCP_VM_NAME: ${{ steps.vm.outputs.name }}
           REPO_URL: https://github.com/${{ github.repository }}.git
         run: |
           cat <<'REMOTE_EOF' > /tmp/remote_deploy.sh
