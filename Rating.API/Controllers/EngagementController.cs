@@ -1,0 +1,157 @@
+using Microsoft.AspNetCore.Mvc;
+using Rating.API.Services;
+
+namespace Rating.API.Controllers;
+
+[ApiController]
+[Route("api")]
+public class EngagementController : ControllerBase
+{
+    private readonly IEngagementService _engagement;
+
+    public EngagementController(IEngagementService engagement)
+    {
+        _engagement = engagement;
+    }
+
+    // ---- Devices ----
+    [HttpPost("users/{userId}/devices")]
+    public async Task<ActionResult<DeviceRecord>> RegisterDevice(string userId, [FromBody] RegisterDeviceRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(req.DeviceId))
+            return BadRequest(new { message = "userId and deviceId are required" });
+
+        var record = await _engagement.RegisterDeviceAsync(
+            userId, req.DeviceId, req.FcmToken, req.Platform ?? "Android", req.AppVersion ?? "1.0.1");
+        return Ok(record);
+    }
+
+    [HttpGet("users/{userId}/devices")]
+    public async Task<ActionResult<List<DeviceRecord>>> GetDevices(string userId)
+    {
+        return Ok(await _engagement.GetUserDevicesAsync(userId));
+    }
+
+    // ---- Server-Side Nickname Lock ----
+    [HttpPut("users/{userId}/nickname")]
+    public async Task<ActionResult> LockNickname(string userId, [FromBody] LockNicknameRequest req)
+    {
+        var (success, error, record) = await _engagement.LockNicknameAsync(userId, req.Nickname);
+        if (!success) return Conflict(new { success = false, message = error, lockedNickname = record?.Nickname });
+        return Ok(new { success = true, record });
+    }
+
+    [HttpGet("users/{userId}/nickname")]
+    public async Task<ActionResult> GetNicknameLock(string userId)
+    {
+        var record = await _engagement.GetNicknameLockAsync(userId);
+        if (record == null) return Ok(new { isLocked = false, nickname = (string?)null });
+        return Ok(new { isLocked = record.IsLocked, nickname = record.Nickname, lockedAt = record.LockedAt });
+    }
+
+    // ---- Likes ----
+    [HttpPost("likes")]
+    public async Task<ActionResult> ToggleLike([FromBody] ToggleLikeRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.TargetType) || string.IsNullOrWhiteSpace(req.TargetId) || string.IsNullOrWhiteSpace(req.UserId))
+            return BadRequest(new { message = "targetType, targetId, and userId are required" });
+
+        var (liked, total) = await _engagement.ToggleLikeAsync(
+            req.TargetType, req.TargetId, req.UserId, req.UserName ?? "Community Member", req.OwnerUserId, req.TargetTitle);
+        return Ok(new { liked, totalLikes = total });
+    }
+
+    [HttpGet("likes")]
+    public async Task<ActionResult> GetLikes([FromQuery] string targetType, [FromQuery] string targetId)
+    {
+        var (total, likes) = await _engagement.GetLikesAsync(targetType, targetId);
+        return Ok(new { totalLikes = total, likes });
+    }
+
+    // ---- Comments ----
+    [HttpPost("comments")]
+    public async Task<ActionResult<CommentRecord>> AddComment([FromBody] AddCommentRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.TargetType) || string.IsNullOrWhiteSpace(req.TargetId) ||
+            string.IsNullOrWhiteSpace(req.UserId) || string.IsNullOrWhiteSpace(req.CommentText))
+            return BadRequest(new { message = "targetType, targetId, userId, and commentText are required" });
+
+        var comment = await _engagement.AddCommentAsync(
+            req.TargetType, req.TargetId, req.ParentCommentId, req.UserId,
+            req.UserName ?? "Community Member", req.CommentText, req.OwnerUserId, req.TargetTitle);
+        return Ok(comment);
+    }
+
+    [HttpGet("comments")]
+    public async Task<ActionResult<List<CommentRecord>>> GetComments([FromQuery] string targetType, [FromQuery] string targetId)
+    {
+        return Ok(await _engagement.GetCommentsAsync(targetType, targetId));
+    }
+
+    // ---- Issue Fixed / Not Fixed Verifications ----
+    [HttpPost("issues/{issueId}/verify")]
+    public async Task<ActionResult<IssueVerificationRecord>> VerifyIssue(string issueId, [FromBody] VerifyIssueRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.UserId) || string.IsNullOrWhiteSpace(req.Verdict))
+            return BadRequest(new { message = "userId and verdict (FIXED | NOT_FIXED | PARTIALLY_FIXED) are required" });
+
+        var rec = await _engagement.VerifyIssueAsync(
+            issueId, req.UserId, req.UserName ?? "Community Member", req.Verdict,
+            req.Notes, req.ProofPhotoUrl, req.Latitude, req.Longitude, req.ReporterUserId, req.IssueTitle);
+        return Ok(rec);
+    }
+
+    [HttpGet("issues/{issueId}/verifications")]
+    public async Task<ActionResult<IssueVerificationSummary>> GetIssueVerifications(string issueId)
+    {
+        return Ok(await _engagement.GetIssueVerificationsAsync(issueId));
+    }
+}
+
+public class RegisterDeviceRequest
+{
+    public string DeviceId { get; set; } = string.Empty;
+    public string? FcmToken { get; set; }
+    public string? Platform { get; set; } = "Android";
+    public string? AppVersion { get; set; } = "1.0.1";
+}
+
+public class LockNicknameRequest
+{
+    public string Nickname { get; set; } = string.Empty;
+}
+
+public class ToggleLikeRequest
+{
+    public string TargetType { get; set; } = string.Empty;
+    public string TargetId { get; set; } = string.Empty;
+    public string UserId { get; set; } = string.Empty;
+    public string? UserName { get; set; }
+    public string? OwnerUserId { get; set; }
+    public string? TargetTitle { get; set; }
+}
+
+public class AddCommentRequest
+{
+    public string TargetType { get; set; } = string.Empty;
+    public string TargetId { get; set; } = string.Empty;
+    public string? ParentCommentId { get; set; }
+    public string UserId { get; set; } = string.Empty;
+    public string? UserName { get; set; }
+    public string CommentText { get; set; } = string.Empty;
+    public string? OwnerUserId { get; set; }
+    public string? TargetTitle { get; set; }
+}
+
+public class VerifyIssueRequest
+{
+    public string UserId { get; set; } = string.Empty;
+    public string? UserName { get; set; }
+    public string Verdict { get; set; } = "FIXED";
+    public string? Notes { get; set; }
+    public string? ProofPhotoUrl { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public string? ReporterUserId { get; set; }
+    public string? IssueTitle { get; set; }
+}

@@ -10,11 +10,13 @@ namespace Rating.API.Controllers;
 public class ReviewsController : ControllerBase
 {
     private readonly ISpannerService _spannerService;
+    private readonly IEngagementService _engagementService;
     private readonly ILogger<ReviewsController> _logger;
 
-    public ReviewsController(ISpannerService spannerService, ILogger<ReviewsController> logger)
+    public ReviewsController(ISpannerService spannerService, IEngagementService engagementService, ILogger<ReviewsController> logger)
     {
         _spannerService = spannerService;
+        _engagementService = engagementService;
         _logger = logger;
     }
 
@@ -34,6 +36,20 @@ public class ReviewsController : ControllerBase
         }
 
         var review = await _spannerService.AddReviewAsync(entityId, request);
+
+        await _engagementService.CreateNotificationAsync(new NotificationRecord
+        {
+            UserId = request.UserId,
+            Title = "Rating Published",
+            Body = $"Your {request.OverallRating:0.0}-star rating is now live.",
+            DetailMessage = request.ReviewText ?? "Thanks for contributing a verified rating!",
+            Type = "RATING",
+            ActorUserId = request.UserId,
+            TargetType = "REVIEW",
+            TargetId = review.ReviewId,
+            PointsDelta = 10,
+        });
+
         return Ok(review);
     }
 

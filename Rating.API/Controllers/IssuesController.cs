@@ -10,10 +10,12 @@ namespace Rating.API.Controllers;
 public class IssuesController : ControllerBase
 {
     private readonly ISpannerService _spannerService;
+    private readonly IEngagementService _engagementService;
 
-    public IssuesController(ISpannerService spannerService)
+    public IssuesController(ISpannerService spannerService, IEngagementService engagementService)
     {
         _spannerService = spannerService;
+        _engagementService = engagementService;
     }
 
     [HttpGet]
@@ -40,6 +42,23 @@ public class IssuesController : ControllerBase
         }
 
         var issue = await _spannerService.CreateIssueAsync(request);
+
+        if (!string.IsNullOrWhiteSpace(request.ReportedByUserId))
+        {
+            await _engagementService.CreateNotificationAsync(new NotificationRecord
+            {
+                UserId = request.ReportedByUserId,
+                Title = "Report Submitted",
+                Body = $"Your report \"{issue.Title}\" is live for community verification.",
+                DetailMessage = issue.Description ?? string.Empty,
+                Type = "REPORT",
+                ActorUserId = request.ReportedByUserId,
+                TargetType = "ISSUE",
+                TargetId = issue.IssueId,
+                Location = issue.Location,
+            });
+        }
+
         return CreatedAtAction(nameof(GetById), new { id = issue.IssueId }, issue);
     }
 
@@ -56,6 +75,22 @@ public class IssuesController : ControllerBase
     {
         var updated = await _spannerService.UpdateIssueStatusAsync(id, request);
         if (updated == null) return NotFound(new { message = "Issue not found" });
+
+        if (!string.IsNullOrWhiteSpace(updated.ReportedByUserId))
+        {
+            await _engagementService.CreateNotificationAsync(new NotificationRecord
+            {
+                UserId = updated.ReportedByUserId,
+                Title = $"Issue Status: {updated.Status}",
+                Body = $"\"{updated.Title}\" was updated to {updated.Status}.",
+                DetailMessage = request.OfficialResponse ?? $"Status changed to {updated.Status}.",
+                Type = "ISSUE_VERIFY",
+                TargetType = "ISSUE",
+                TargetId = updated.IssueId,
+                Location = updated.Location,
+            });
+        }
+
         return Ok(updated);
     }
 }

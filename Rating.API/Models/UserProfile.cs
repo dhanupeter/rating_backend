@@ -4,6 +4,9 @@ public class UserProfile
 {
     public string? UserId { get; set; }
     public string? FullName { get; set; }
+    public string? Nickname { get; set; }
+    public DateTime? NicknameLockedAt { get; set; }
+    public bool NicknameIsLocked { get; set; } = false;
     public string? Email { get; set; }
     public string? PhoneNumber { get; set; }
     public string? PhotoUrl { get; set; }

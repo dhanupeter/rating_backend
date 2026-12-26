@@ -16,6 +16,7 @@ builder.Services.AddSingleton<IAuditLogService, AuditLogService>();
 builder.Services.AddSingleton<GooglePlacesService>();
 builder.Services.AddSingleton<IEmailOtpService, EmailOtpService>();
 builder.Services.AddSingleton<IBigQueryAnalyticsService, BigQueryAnalyticsService>();
+builder.Services.AddSingleton<IEngagementService, EngagementService>();
 
 // CORS configuration for Flutter mobile & web clients
 builder.Services.AddCors(options =>

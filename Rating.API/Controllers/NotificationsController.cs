@@ -8,10 +8,35 @@ namespace Rating.API.Controllers;
 public class NotificationsController : ControllerBase
 {
     private readonly INotificationService _notificationService;
+    private readonly IEngagementService _engagementService;
 
-    public NotificationsController(INotificationService notificationService)
+    public NotificationsController(INotificationService notificationService, IEngagementService engagementService)
     {
         _notificationService = notificationService;
+        _engagementService = engagementService;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<List<NotificationRecord>>> GetNotifications([FromQuery] string userId)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+            return BadRequest(new { message = "userId is required" });
+        return Ok(await _engagementService.GetNotificationsAsync(userId));
+    }
+
+    [HttpPut("{id}/read")]
+    public async Task<ActionResult> MarkRead(string id, [FromQuery] string userId)
+    {
+        var ok = await _engagementService.MarkNotificationReadAsync(userId, id);
+        if (!ok) return NotFound(new { message = "Notification not found" });
+        return Ok(new { success = true });
+    }
+
+    [HttpPut("read-all")]
+    public async Task<ActionResult> MarkAllRead([FromQuery] string userId)
+    {
+        var count = await _engagementService.MarkAllNotificationsReadAsync(userId);
+        return Ok(new { success = true, updated = count });
     }
 
     [HttpPost("send")]
