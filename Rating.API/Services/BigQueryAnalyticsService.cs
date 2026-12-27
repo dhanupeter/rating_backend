@@ -58,7 +58,12 @@ public class BigQueryAnalyticsService(
                 ["location"] = ev.Location,
                 ["rating"] = ev.Rating,
                 ["user_id"] = ev.UserId ?? "anonymous",
-                ["occurred_at"] = DateTime.UtcNow
+                ["occurred_at"] = DateTime.UtcNow,
+                ["created_at"] = DateTime.UtcNow,
+                ["created_by"] = ev.UserId ?? "api-system",
+                ["modified_at"] = DateTime.UtcNow,
+                ["modified_by"] = ev.UserId ?? "api-system",
+                ["modify_reason"] = ev.EventType
             };
 
             await client.InsertRowsAsync(DatasetId, TableId, [row], cancellationToken: ct);

@@ -63,14 +63,11 @@ public class BigQueryWriter(
                 }
             }
 
-            if (string.Equals(datasetId, "rating_raw", StringComparison.OrdinalIgnoreCase))
-            {
-                if (!values.ContainsKey("created_at")) row["created_at"] = now;
-                if (!values.ContainsKey("created_by")) row["created_by"] = createdBy ?? "api-system";
-                if (!values.ContainsKey("modified_at")) row["modified_at"] = now;
-                if (!values.ContainsKey("modified_by")) row["modified_by"] = createdBy ?? "api-system";
-                if (!values.ContainsKey("modify_reason") && modifyReason != null) row["modify_reason"] = modifyReason;
-            }
+            if (!values.ContainsKey("created_at")) row["created_at"] = now;
+            if (!values.ContainsKey("created_by")) row["created_by"] = createdBy ?? "api-system";
+            if (!values.ContainsKey("modified_at")) row["modified_at"] = now;
+            if (!values.ContainsKey("modified_by")) row["modified_by"] = createdBy ?? "api-system";
+            if (!values.ContainsKey("modify_reason") && modifyReason != null) row["modify_reason"] = modifyReason;
 
             await client.InsertRowsAsync(datasetId, tableId, [row]);
             return true;
