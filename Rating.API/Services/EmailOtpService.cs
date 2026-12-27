@@ -129,7 +129,7 @@ public class EmailOtpService(
         var port = configuration.GetValue("Smtp:Port", 587);
         var user = configuration["Smtp:Username"];
         var pass = configuration["Smtp:Password"];
-        var from = configuration["Smtp:From"] ?? user ?? "no-reply@rateanything.app";
+        var from = configuration["Smtp:From"] ?? user ?? "admin@connectnexa.in";
         var enableSsl = configuration.GetValue("Smtp:EnableSsl", true);
 
         using var client = new SmtpClient(host, port) { EnableSsl = enableSsl };

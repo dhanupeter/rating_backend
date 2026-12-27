@@ -9,7 +9,7 @@ public record EmailOtpVerifyRequest(string Email, string Code);
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(IEmailOtpService otpService) : ControllerBase
+public class AuthController(IEmailOtpService otpService, IBigQueryWriter bq) : ControllerBase
 {
     [HttpPost("email-otp/send")]
     public async Task<IActionResult> SendEmailOtp([FromBody] EmailOtpRequest request, CancellationToken ct)
@@ -35,6 +35,16 @@ public class AuthController(IEmailOtpService otpService) : ControllerBase
             return StatusCode(503, new { message = result.Message });
         }
 
+        _ = bq.InsertRowAsync("rating_raw", "security_sessions", new Dictionary<string, object?>
+        {
+            ["session_id"] = Guid.NewGuid().ToString("N"),
+            ["user_id"] = request.Email.Trim().ToLowerInvariant(),
+            ["email"] = request.Email.Trim().ToLowerInvariant(),
+            ["auth_type"] = "CONNECTNEXA_OTP",
+            ["action"] = "OTP_SENT",
+            ["device_info"] = Request.Headers.UserAgent.ToString(),
+        }, request.Email.Trim().ToLowerInvariant(), "OTP_SENT");
+
         return Ok(new { message = result.Message, expiresInSeconds = 300 });
     }
 
@@ -49,8 +59,29 @@ public class AuthController(IEmailOtpService otpService) : ControllerBase
         var result = otpService.VerifyOtp(request.Email, request.Code);
         if (!result.Success)
         {
+            _ = bq.InsertRowAsync("rating_raw", "security_sessions", new Dictionary<string, object?>
+            {
+                ["session_id"] = Guid.NewGuid().ToString("N"),
+                ["user_id"] = request.Email.Trim().ToLowerInvariant(),
+                ["email"] = request.Email.Trim().ToLowerInvariant(),
+                ["auth_type"] = "CONNECTNEXA_OTP",
+                ["action"] = "OTP_FAILED",
+                ["failure_reason"] = result.Message,
+                ["device_info"] = Request.Headers.UserAgent.ToString(),
+            }, request.Email.Trim().ToLowerInvariant(), "OTP_FAILED");
+
             return Unauthorized(new { message = result.Message });
         }
+
+        _ = bq.InsertRowAsync("rating_raw", "security_sessions", new Dictionary<string, object?>
+        {
+            ["session_id"] = Guid.NewGuid().ToString("N"),
+            ["user_id"] = result.UserId,
+            ["email"] = result.Email,
+            ["auth_type"] = "CONNECTNEXA_OTP",
+            ["action"] = "OTP_VERIFIED",
+            ["device_info"] = Request.Headers.UserAgent.ToString(),
+        }, result.UserId, "OTP_VERIFIED");
 
         return Ok(new { verified = true, userId = result.UserId, email = result.Email });
     }
