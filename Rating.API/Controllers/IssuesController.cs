@@ -11,11 +11,13 @@ public class IssuesController : ControllerBase
 {
     private readonly ISpannerService _spannerService;
     private readonly IEngagementService _engagementService;
+    private readonly IBigQueryWriter _bq;
 
-    public IssuesController(ISpannerService spannerService, IEngagementService engagementService)
+    public IssuesController(ISpannerService spannerService, IEngagementService engagementService, IBigQueryWriter bq)
     {
         _spannerService = spannerService;
         _engagementService = engagementService;
+        _bq = bq;
     }
 
     [HttpGet]
@@ -42,6 +44,19 @@ public class IssuesController : ControllerBase
         }
 
         var issue = await _spannerService.CreateIssueAsync(request);
+
+        _ = _bq.InsertRowAsync("rating_raw", "issues", new Dictionary<string, object?>
+        {
+            ["issue_id"] = issue.IssueId,
+            ["user_id"] = request.ReportedByUserId ?? "unknown",
+            ["category"] = issue.Category,
+            ["title"] = issue.Title,
+            ["description"] = issue.Description,
+            ["location_label"] = issue.Location,
+            ["severity"] = "MEDIUM",
+            ["status"] = issue.Status ?? "OPEN",
+            ["confirmations_count"] = issue.ConfirmationsCount,
+        }, request.ReportedByUserId ?? "api-user", "ISSUE_CREATED");
 
         if (!string.IsNullOrWhiteSpace(request.ReportedByUserId))
         {

@@ -11,12 +11,14 @@ public class ReviewsController : ControllerBase
 {
     private readonly ISpannerService _spannerService;
     private readonly IEngagementService _engagementService;
+    private readonly IBigQueryWriter _bq;
     private readonly ILogger<ReviewsController> _logger;
 
-    public ReviewsController(ISpannerService spannerService, IEngagementService engagementService, ILogger<ReviewsController> logger)
+    public ReviewsController(ISpannerService spannerService, IEngagementService engagementService, IBigQueryWriter bq, ILogger<ReviewsController> logger)
     {
         _spannerService = spannerService;
         _engagementService = engagementService;
+        _bq = bq;
         _logger = logger;
     }
 
@@ -36,6 +38,31 @@ public class ReviewsController : ControllerBase
         }
 
         var review = await _spannerService.AddReviewAsync(entityId, request);
+
+        _ = _bq.InsertRowAsync("rating_raw", "reviews", new Dictionary<string, object?>
+        {
+            ["review_id"] = review.ReviewId,
+            ["entity_id"] = entityId,
+            ["user_id"] = request.UserId,
+            ["overall_rating"] = request.OverallRating,
+            ["title"] = request.Title,
+            ["review_text"] = request.ReviewText,
+            ["verification_level"] = request.VerificationLevel,
+            ["helpful_votes"] = 0L,
+            ["is_flagged"] = false,
+        }, request.UserId, "REVIEW_SUBMITTED");
+
+        _ = _bq.InsertRowAsync("rating_analytics", "rating_events", new Dictionary<string, object?>
+        {
+            ["event_id"] = Guid.NewGuid().ToString("N"),
+            ["event_type"] = "RATING_SUBMITTED",
+            ["entity_id"] = entityId,
+            ["entity_name"] = request.Title ?? entityId,
+            ["entity_type"] = "ENTITY",
+            ["rating"] = request.OverallRating,
+            ["user_id"] = request.UserId,
+            ["occurred_at"] = DateTime.UtcNow,
+        }, request.UserId, "REVIEW_SUBMITTED");
 
         await _engagementService.CreateNotificationAsync(new NotificationRecord
         {

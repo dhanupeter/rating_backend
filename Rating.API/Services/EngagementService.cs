@@ -7,6 +7,7 @@ namespace Rating.API.Services;
 public class EngagementService : IEngagementService
 {
     private readonly INotificationService _notificationService;
+    private readonly IBigQueryWriter _bq;
     private readonly ILogger<EngagementService> _logger;
     private readonly object _lock = new();
     private readonly string _storePath;
@@ -22,9 +23,10 @@ public class EngagementService : IEngagementService
         public List<NotificationRecord> Notifications { get; set; } = new();
     }
 
-    public EngagementService(INotificationService notificationService, ILogger<EngagementService> logger)
+    public EngagementService(INotificationService notificationService, IBigQueryWriter bq, ILogger<EngagementService> logger)
     {
         _notificationService = notificationService;
+        _bq = bq;
         _logger = logger;
 
         var dataDir = Path.Combine(AppContext.BaseDirectory, "data");
@@ -106,6 +108,16 @@ public class EngagementService : IEngagementService
             }
             SaveStoreLocked();
         }
+        _ = _bq.InsertRowAsync("rating_raw", "user_devices", new Dictionary<string, object?>
+        {
+            ["user_id"] = record.UserId,
+            ["device_id"] = record.DeviceId,
+            ["fcm_token_hash"] = record.FcmTokenHash,
+            ["platform"] = record.Platform,
+            ["app_version"] = record.AppVersion,
+            ["is_active"] = record.IsActive,
+            ["last_seen_at"] = record.LastSeenAt,
+        }, record.UserId, "DEVICE_REGISTERED");
         return Task.FromResult(record);
     }
 
@@ -161,6 +173,19 @@ public class EngagementService : IEngagementService
             };
             _store.Nicknames.Add(record);
             SaveStoreLocked();
+            _ = _bq.InsertRowAsync("rating_raw", "user_profiles", new Dictionary<string, object?>
+            {
+                ["user_id"] = record.UserId,
+                ["firebase_uid"] = record.UserId,
+                ["full_name"] = record.Nickname,
+                ["reputation_score"] = 0L,
+                ["verified_reviews_count"] = 0L,
+                ["helpful_votes_count"] = 0L,
+                ["is_verified"] = true,
+                ["nickname"] = record.Nickname,
+                ["nickname_is_locked"] = true,
+                ["nickname_locked_at"] = record.LockedAt,
+            }, record.UserId, "NICKNAME_LOCKED");
             return Task.FromResult<(bool, string?, NicknameLockRecord?)>((true, null, record));
         }
     }
@@ -209,6 +234,18 @@ public class EngagementService : IEngagementService
 
             total = _store.Likes.Count(l => l.TargetType == typeNorm && l.TargetId == targetId);
             SaveStoreLocked();
+        }
+
+        if (liked)
+        {
+            _ = _bq.InsertRowAsync("rating_raw", "likes", new Dictionary<string, object?>
+            {
+                ["like_id"] = Guid.NewGuid().ToString("N"),
+                ["target_type"] = typeNorm,
+                ["target_id"] = targetId,
+                ["user_id"] = userId,
+                ["user_name"] = userName,
+            }, userId, "LIKED");
         }
 
         if (liked && !string.IsNullOrWhiteSpace(ownerUserId) &&
@@ -269,6 +306,20 @@ public class EngagementService : IEngagementService
             _store.Comments.Add(comment);
             SaveStoreLocked();
         }
+
+        _ = _bq.InsertRowAsync("rating_raw", "comments", new Dictionary<string, object?>
+        {
+            ["comment_id"] = comment.CommentId,
+            ["target_type"] = comment.TargetType,
+            ["target_id"] = comment.TargetId,
+            ["parent_comment_id"] = comment.ParentCommentId,
+            ["user_id"] = comment.UserId,
+            ["user_name"] = comment.UserName,
+            ["user_nickname"] = comment.UserNickname,
+            ["comment_text"] = comment.CommentText,
+            ["likes_count"] = 0L,
+            ["is_deleted"] = false,
+        }, comment.UserId, "COMMENT_ADDED");
 
         if (!string.IsNullOrWhiteSpace(ownerUserId) &&
             !string.Equals(ownerUserId, userId, StringComparison.OrdinalIgnoreCase))
@@ -333,6 +384,19 @@ public class EngagementService : IEngagementService
             SaveStoreLocked();
         }
 
+        _ = _bq.InsertRowAsync("rating_raw", "issue_verifications", new Dictionary<string, object?>
+        {
+            ["verification_id"] = record.VerificationId,
+            ["issue_id"] = record.IssueId,
+            ["user_id"] = record.UserId,
+            ["user_name"] = record.UserName,
+            ["verdict"] = record.Verdict,
+            ["notes"] = record.Notes,
+            ["proof_photo_url"] = record.ProofPhotoUrl,
+            ["latitude"] = record.Latitude,
+            ["longitude"] = record.Longitude,
+        }, record.UserId, "ISSUE_VERIFIED");
+
         if (!string.IsNullOrWhiteSpace(reporterUserId) &&
             !string.Equals(reporterUserId, userId, StringComparison.OrdinalIgnoreCase))
         {
@@ -391,6 +455,20 @@ public class EngagementService : IEngagementService
             _store.Notifications.Add(notification);
             SaveStoreLocked();
         }
+
+        _ = _bq.InsertRowAsync("rating_raw", "notifications", new Dictionary<string, object?>
+        {
+            ["notification_id"] = notification.Id,
+            ["user_id"] = notification.UserId,
+            ["title"] = notification.Title,
+            ["message"] = notification.Body,
+            ["notification_type"] = notification.Type,
+            ["is_read"] = notification.IsRead,
+            ["actor_user_id"] = notification.ActorUserId,
+            ["actor_name"] = notification.ActorName,
+            ["target_type"] = notification.TargetType,
+            ["target_id"] = notification.TargetId,
+        }, notification.ActorUserId ?? "api-system", "NOTIFICATION_CREATED");
 
         if (sendPush && !string.IsNullOrWhiteSpace(notification.UserId))
         {

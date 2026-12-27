@@ -11,12 +11,14 @@ public class EntitiesController : ControllerBase
 {
     private readonly ISpannerService _spannerService;
     private readonly GooglePlacesService _placesService;
+    private readonly IBigQueryWriter _bq;
     private readonly ILogger<EntitiesController> _logger;
 
-    public EntitiesController(ISpannerService spannerService, GooglePlacesService placesService, ILogger<EntitiesController> logger)
+    public EntitiesController(ISpannerService spannerService, GooglePlacesService placesService, IBigQueryWriter bq, ILogger<EntitiesController> logger)
     {
         _spannerService = spannerService;
         _placesService = placesService;
+        _bq = bq;
         _logger = logger;
     }
 
@@ -62,6 +64,26 @@ public class EntitiesController : ControllerBase
         }
 
         var entity = await _spannerService.CreateEntityAsync(request);
+
+        _ = _bq.InsertRowAsync("rating_raw", "entities", new Dictionary<string, object?>
+        {
+            ["entity_id"] = entity.EntityId,
+            ["entity_type"] = entity.EntityType ?? "PLACE",
+            ["category"] = entity.Category ?? "GENERAL",
+            ["name"] = entity.Name,
+            ["description"] = entity.Description,
+            ["location_label"] = entity.Locations.FirstOrDefault()?.Name ?? entity.Locations.FirstOrDefault()?.City,
+            ["city"] = entity.Locations.FirstOrDefault()?.City,
+            ["state"] = entity.Locations.FirstOrDefault()?.State,
+            ["postal_code"] = entity.Locations.FirstOrDefault()?.PostalCode,
+            ["latitude"] = entity.Locations.FirstOrDefault()?.Latitude,
+            ["longitude"] = entity.Locations.FirstOrDefault()?.Longitude,
+            ["image_url"] = entity.ImageUrl,
+            ["overall_rating"] = entity.OverallRating,
+            ["total_reviews"] = entity.TotalReviews,
+            ["verified_reviews"] = entity.VerifiedReviews,
+        }, "api-user", "ENTITY_CREATED");
+
         return CreatedAtAction(nameof(GetById), new { id = entity.EntityId }, entity);
     }
 }

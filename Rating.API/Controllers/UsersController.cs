@@ -9,10 +9,12 @@ namespace Rating.API.Controllers;
 public class UsersController : ControllerBase
 {
     private readonly ISpannerService _spannerService;
+    private readonly IBigQueryWriter _bq;
 
-    public UsersController(ISpannerService spannerService)
+    public UsersController(ISpannerService spannerService, IBigQueryWriter bq)
     {
         _spannerService = spannerService;
+        _bq = bq;
     }
 
     [HttpGet("{userId}")]
@@ -30,6 +32,37 @@ public class UsersController : ControllerBase
             profile.UserId = Guid.NewGuid().ToString("N");
         }
         var created = await _spannerService.UpdateUserProfileAsync(profile);
+
+        _ = _bq.InsertRowAsync("rating_raw", "user_profiles", new Dictionary<string, object?>
+        {
+            ["user_id"] = created.UserId,
+            ["firebase_uid"] = created.UserId,
+            ["full_name"] = created.FullName ?? "Community Member",
+            ["email"] = created.Email,
+            ["phone_number"] = created.PhoneNumber,
+            ["photo_url"] = created.PhotoUrl,
+            ["login_provider"] = "GOOGLE",
+            ["role"] = "USER",
+            ["reputation_score"] = created.ReputationScore ?? 0L,
+            ["verified_reviews_count"] = created.VerifiedReviewsCount ?? 0L,
+            ["helpful_votes_count"] = created.HelpfulVotesCount ?? 0L,
+            ["is_verified"] = created.IsVerified ?? true,
+            ["is_blocked"] = false,
+            ["nickname"] = created.Nickname,
+            ["nickname_is_locked"] = created.NicknameIsLocked,
+            ["nickname_locked_at"] = created.NicknameLockedAt,
+        }, created.UserId, "USER_LOGIN_SYNC");
+
+        _ = _bq.InsertRowAsync("rating_raw", "security_sessions", new Dictionary<string, object?>
+        {
+            ["session_id"] = Guid.NewGuid().ToString("N"),
+            ["user_id"] = created.UserId,
+            ["email"] = created.Email,
+            ["auth_type"] = "GOOGLE_FIREBASE",
+            ["action"] = "LOGIN_SUCCESS",
+            ["device_info"] = Request.Headers.UserAgent.ToString(),
+        }, created.UserId, "LOGIN_SUCCESS");
+
         return CreatedAtAction(nameof(GetProfile), new { userId = created.UserId }, created);
     }
 
@@ -38,6 +71,26 @@ public class UsersController : ControllerBase
     {
         profile.UserId = userId;
         var updated = await _spannerService.UpdateUserProfileAsync(profile);
+
+        _ = _bq.InsertRowAsync("rating_raw", "user_profiles", new Dictionary<string, object?>
+        {
+            ["user_id"] = updated.UserId,
+            ["firebase_uid"] = updated.UserId,
+            ["full_name"] = updated.FullName ?? "Community Member",
+            ["email"] = updated.Email,
+            ["phone_number"] = updated.PhoneNumber,
+            ["photo_url"] = updated.PhotoUrl,
+            ["role"] = "USER",
+            ["reputation_score"] = updated.ReputationScore ?? 0L,
+            ["verified_reviews_count"] = updated.VerifiedReviewsCount ?? 0L,
+            ["helpful_votes_count"] = updated.HelpfulVotesCount ?? 0L,
+            ["is_verified"] = updated.IsVerified ?? true,
+            ["is_blocked"] = false,
+            ["nickname"] = updated.Nickname,
+            ["nickname_is_locked"] = updated.NicknameIsLocked,
+            ["nickname_locked_at"] = updated.NicknameLockedAt,
+        }, updated.UserId, "PROFILE_UPDATED");
+
         return Ok(updated);
     }
 }
