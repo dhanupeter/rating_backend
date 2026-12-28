@@ -40,10 +40,7 @@ public class SpannerService : ISpannerService
 
         InitRatingCriteria();
         LoadFromDisk();
-        if (_entities.IsEmpty)
-        {
-            _ = Task.Run(HydrateFromBigQueryAsync);
-        }
+        _ = Task.Run(HydrateFromBigQueryAsync);
     }
 
     private sealed class LocalSnapshot
