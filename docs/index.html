@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rating — Real Reviews. Real People. Real Trust.</title>
+  <meta name="description" content="Rating is a community-powered review platform for places, services, products, and civic issues. Public review is currently live." />
+  <meta property="og:title" content="Rating — Real Reviews. Real People. Real Trust." />
+  <meta property="og:description" content="Proof-backed ratings, photo & video evidence, dynamic 1–5 scoring, and community alerts. Public review is currently underway." />
+  <style>
+    :root {
+      --orange: #FF7139;
+      --magenta: #E2287A;
+      --violet: #7542E5;
+      --bg: #FFFBF8;
+      --card: #FFFFFF;
+      --text: #1F1B2E;
+      --muted: #645E72;
+      --border: #EFEAE6;
+      --soft: #FFF1E9;
+      --green: #16A34A;
+      --green-bg: #ECFDF3;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    /* Nav */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 251, 248, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 68px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--orange), var(--magenta), var(--violet));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 19px;
+      font-weight: 900;
+    }
+
+    .wordmark {
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      background: linear-gradient(90deg, var(--orange), var(--magenta), var(--violet));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .nav-links a:hover { color: var(--orange); }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 56px;
+      text-align: center;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid #BBF7D0;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 22px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.18);
+    }
+
+    h1 {
+      font-size: clamp(32px, 5vw, 52px);
+      line-height: 1.1;
+      font-weight: 900;
+      letter-spacing: -1px;
+      max-width: 780px;
+      margin: 0 auto 16px;
+    }
+
+    .gradient-text {
+      background: linear-gradient(90deg, var(--orange), var(--magenta), var(--violet));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .lead {
+      font-size: 17px;
+      color: var(--muted);
+      max-width: 640px;
+      margin: 0 auto 28px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: 14px;
+      font-weight: 800;
+      font-size: 14.5px;
+      text-decoration: none;
+      transition: transform 0.15s ease;
+    }
+
+    .btn:hover { transform: translateY(-1px); }
+
+    .btn-primary {
+      background: linear-gradient(90deg, var(--orange), var(--magenta));
+      color: #fff;
+      box-shadow: 0 10px 24px rgba(255, 113, 57, 0.25);
+    }
+
+    .btn-secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* Notice Banner */
+    .notice {
+      background: linear-gradient(135deg, #1F1B2E, #3B2150);
+      color: #fff;
+      border-radius: 22px;
+      padding: 28px 30px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 20px;
+      align-items: center;
+      margin: 18px 0 56px;
+    }
+
+    .notice h2 { font-size: 22px; font-weight: 900; margin-bottom: 6px; }
+    .notice p { font-size: 14.5px; color: rgba(255, 255, 255, 0.8); }
+
+    .notice-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .stat {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .stat strong { display: block; font-size: 18px; color: #FFD56B; }
+    .stat span { font-size: 12px; color: rgba(255, 255, 255, 0.78); }
+
+    /* Features */
+    .section-title {
+      text-align: center;
+      font-size: 28px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .section-sub {
+      text-align: center;
+      color: var(--muted);
+      font-size: 15px;
+      margin-bottom: 30px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 60px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+    }
+
+    .icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--soft);
+      color: var(--orange);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      margin-bottom: 12px;
+    }
+
+    .card h3 { font-size: 16px; font-weight: 800; margin-bottom: 6px; }
+    .card p { font-size: 13.5px; color: var(--muted); }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 40px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .footer-links { display: flex; gap: 18px; }
+    .footer-links a { color: var(--muted); text-decoration: none; font-weight: 600; }
+    .footer-links a:hover { color: var(--orange); }
+
+    @media (max-width: 780px) {
+      .grid { grid-template-columns: 1fr; }
+      .notice { grid-template-columns: 1fr; }
+      .nav-links { gap: 12px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container nav">
+      <a href="#" class="brand">
+        <div class="logo">★</div>
+        <span class="wordmark">Rating</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#status">Status</a>
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="mailto:admin@connectnexa.in">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="status-pill">
+        <span class="dot"></span>
+        Public Review Currently Live
+      </div>
+      <h1>
+        Real reviews. Real people.<br />
+        <span class="gradient-text">Real trust.</span>
+      </h1>
+      <p class="lead">
+        Rating is a community-powered mobile platform for honest, proof-backed reviews across
+        places, services, products, and local civic issues — built by Connect Nexa.
+      </p>
+      <div class="hero-actions">
+        <a href="#status" class="btn btn-primary">View Public Review Status</a>
+        <a href="privacy-policy.html" class="btn btn-secondary">Privacy Policy</a>
+      </div>
+    </section>
+
+    <section id="status" class="notice">
+      <div>
+        <h2>Public Review &amp; Testing Underway</h2>
+        <p>
+          Our Android app is currently in active public review and closed community testing on Google Play.
+          We are gathering real-world feedback, refining verified scoring, and preparing for general release.
+        </p>
+      </div>
+      <div class="notice-stats">
+        <div class="stat">
+          <strong>Live Beta</strong>
+          <span>Google Play Testing</span>
+        </div>
+        <div class="stat">
+          <strong>1–5 Scale</strong>
+          <span>Dynamic Criteria Algo</span>
+        </div>
+        <div class="stat">
+          <strong>Photo &amp; Video</strong>
+          <span>Proof-Backed Reviews</span>
+        </div>
+        <div class="stat">
+          <strong>Shield ON</strong>
+          <span>Anonymous Option</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 class="section-title">What You Can Do on Rating</h2>
+      <p class="section-sub">Simple, transparent, and built for everyday trust.</p>
+
+      <div class="grid">
+        <div class="card">
+          <div class="icon-box">📍</div>
+          <h3>Places &amp; Services</h3>
+          <p>Rate restaurants, shops, local services, and everyday experiences with real community feedback.</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">🛍️</div>
+          <h3>Product &amp; Civic Issues</h3>
+          <p>Report damaged products or local civic hazards with searchable alerts and practical next steps.</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">🎥</div>
+          <h3>Photo &amp; Video Proof</h3>
+          <p>Attach photos or short videos directly from your phone so every review is backed by real evidence.</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">📊</div>
+          <h3>Dynamic 1–5 Scoring</h3>
+          <p>Overall ratings are calculated automatically from criteria sliders so scores stay fair and consistent.</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">🛡️</div>
+          <h3>Anonymous Review Shield</h3>
+          <p>Share honest feedback safely as a Community User with your profile hidden whenever you choose.</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">▦</div>
+          <h3>Profile QR &amp; Trust Score</h3>
+          <p>Follow trusted reviewers, track reputation points, and share scannable profile QR cards.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>© 2026 <strong>Rating</strong> by Connect Nexa. Secured by Google.</div>
+      <div class="footer-links">
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="mailto:admin@connectnexa.in">admin@connectnexa.in</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
