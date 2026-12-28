@@ -6,10 +6,11 @@ namespace Rating.API.Services;
 public interface ISpannerService
 {
     // Entities
-    Task<List<Entity>> GetAllEntitiesAsync(string? type = null, string? category = null);
+    Task<List<Entity>> GetAllEntitiesAsync(string? type = null, string? category = null, string? viewerUserId = null);
     Task<Entity?> GetEntityByIdAsync(string entityId);
     Task<List<Entity>> SearchEntitiesAsync(string query);
     Task<Entity> CreateEntityAsync(CreateEntityRequest request);
+    Task<(bool Ok, Entity? Entity, string? Error)> SetEntityVisibilityAsync(string entityId, string actorUserId, bool? isHidden, bool? isDeleted);
 
     // Dynamic Criteria
     Task<List<RatingCriteria>> GetCriteriaByEntityTypeAsync(string entityType);

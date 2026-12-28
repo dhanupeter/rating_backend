@@ -192,10 +192,13 @@ public class SpannerService : ISpannerService
         foreach (var c in crits) _criteria[c.CriteriaId] = c;
     }
 
-    // Entities - Read and write purely through Cloud Spanner
-    public async Task<List<Entity>> GetAllEntitiesAsync(string? type = null, string? category = null)
+    // Entities - Read and write purely through Cloud Spanner + persistent disk store
+    public async Task<List<Entity>> GetAllEntitiesAsync(string? type = null, string? category = null, string? viewerUserId = null)
     {
-        var list = _entities.Values.AsEnumerable();
+        var list = _entities.Values.Where(e =>
+            !e.IsDeleted &&
+            (!e.IsHidden || (!string.IsNullOrWhiteSpace(viewerUserId) &&
+                             string.Equals(e.CreatedBy, viewerUserId, StringComparison.OrdinalIgnoreCase))));
         if (!string.IsNullOrEmpty(type) && type != "ALL")
         {
             list = list.Where(e => e.EntityType.Equals(type, StringComparison.OrdinalIgnoreCase));
@@ -205,6 +208,34 @@ public class SpannerService : ISpannerService
             list = list.Where(e => e.Category.Equals(category, StringComparison.OrdinalIgnoreCase));
         }
         return await Task.FromResult(list.ToList());
+    }
+
+    public Task<(bool Ok, Entity? Entity, string? Error)> SetEntityVisibilityAsync(
+        string entityId, string actorUserId, bool? isHidden, bool? isDeleted)
+    {
+        if (!_entities.TryGetValue(entityId, out var entity))
+            return Task.FromResult<(bool, Entity?, string?)>((false, null, "Entity not found"));
+
+        if (!string.IsNullOrWhiteSpace(entity.CreatedBy) &&
+            !string.Equals(entity.CreatedBy, actorUserId, StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.FromResult<(bool, Entity?, string?)>((false, null, "Only the post creator can hide or delete this post"));
+        }
+
+        if (isHidden.HasValue)
+        {
+            entity.IsHidden = isHidden.Value;
+            entity.Status = isHidden.Value ? "HIDDEN" : (entity.IsDeleted ? "DELETED" : "ACTIVE");
+        }
+        if (isDeleted == true)
+        {
+            entity.IsDeleted = true;
+            entity.Status = "DELETED";
+            entity.DeletedAt = DateTime.UtcNow;
+        }
+        entity.UpdatedAt = DateTime.UtcNow;
+        SaveToDisk();
+        return Task.FromResult<(bool, Entity?, string?)>((true, entity, null));
     }
 
     public async Task<Entity?> GetEntityByIdAsync(string entityId)

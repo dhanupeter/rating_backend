@@ -17,6 +17,10 @@ public class Entity
     public long TotalReviews { get; set; }
     public long VerifiedReviews { get; set; }
     public string? CreatedBy { get; set; }
+    public string Status { get; set; } = "ACTIVE"; // ACTIVE, HIDDEN, DELETED
+    public bool IsHidden { get; set; }
+    public bool IsDeleted { get; set; }
+    public DateTime? DeletedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

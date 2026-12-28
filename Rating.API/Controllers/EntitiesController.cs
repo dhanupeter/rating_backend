@@ -37,9 +37,10 @@ public class EntitiesController : ControllerBase
     public async Task<ActionResult<List<Entity>>> GetAll(
         [FromQuery] string? type,
         [FromQuery] string? category,
-        [FromQuery] string? search)
+        [FromQuery] string? search,
+        [FromQuery] string? viewerUserId)
     {
-        var entities = await _spannerService.GetAllEntitiesAsync(type, category);
+        var entities = await _spannerService.GetAllEntitiesAsync(type, category, viewerUserId);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var q = search.Trim();
@@ -54,6 +55,24 @@ public class EntitiesController : ControllerBase
                 .ToList();
         }
         return Ok(entities);
+    }
+
+    public record HideEntityRequest(string UserId, bool IsHidden = true);
+
+    [HttpPut("{id}/hide")]
+    public async Task<IActionResult> Hide(string id, [FromBody] HideEntityRequest request)
+    {
+        var (ok, entity, error) = await _spannerService.SetEntityVisibilityAsync(id, request.UserId, request.IsHidden, null);
+        if (!ok) return error == "Entity not found" ? NotFound(new { message = error }) : StatusCode(403, new { message = error });
+        return Ok(new { success = true, status = entity!.Status, isHidden = entity.IsHidden, entity });
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> SoftDelete(string id, [FromQuery] string userId)
+    {
+        var (ok, entity, error) = await _spannerService.SetEntityVisibilityAsync(id, userId, null, true);
+        if (!ok) return error == "Entity not found" ? NotFound(new { message = error }) : StatusCode(403, new { message = error });
+        return Ok(new { success = true, status = "DELETED", isDeleted = true, entity });
     }
 
     [HttpGet("{id}")]
