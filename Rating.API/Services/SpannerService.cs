@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
+using Google.Cloud.BigQuery.V2;
 using Google.Cloud.Spanner.Data;
 using Rating.API.DTOs;
 using Rating.API.Models;
@@ -11,8 +13,10 @@ public class SpannerService : ISpannerService
     private readonly ILogger<SpannerService> _logger;
     private readonly string _connectionString;
     private readonly bool _useCloudSpanner;
+    private readonly string _storePath;
+    private readonly object _fileLock = new();
 
-    // In-memory runtime store (populated purely through database/APIs)
+    // Persistent runtime store (backed by /app/data/spanner_store.json + BigQuery hydration)
     private readonly ConcurrentDictionary<string, Entity> _entities = new();
     private readonly ConcurrentDictionary<string, RatingCriteria> _criteria = new();
     private readonly ConcurrentDictionary<string, Issue> _issues = new();
@@ -30,7 +34,128 @@ public class SpannerService : ISpannerService
 
         _connectionString = $"Data Source=projects/{projectId}/instances/{instanceId}/databases/{databaseId}";
 
+        var dataDir = _configuration["Data:Directory"] ?? "/app/data";
+        Directory.CreateDirectory(dataDir);
+        _storePath = Path.Combine(dataDir, "spanner_store.json");
+
         InitRatingCriteria();
+        LoadFromDisk();
+        if (_entities.IsEmpty)
+        {
+            _ = Task.Run(HydrateFromBigQueryAsync);
+        }
+    }
+
+    private sealed class LocalSnapshot
+    {
+        public List<Entity> Entities { get; set; } = new();
+        public List<Issue> Issues { get; set; } = new();
+        public List<UserProfile> Users { get; set; } = new();
+    }
+
+    private void LoadFromDisk()
+    {
+        try
+        {
+            if (!File.Exists(_storePath)) return;
+            var json = File.ReadAllText(_storePath);
+            var snap = JsonSerializer.Deserialize<LocalSnapshot>(json);
+            if (snap == null) return;
+            foreach (var e in snap.Entities)
+                if (!string.IsNullOrWhiteSpace(e.EntityId)) _entities[e.EntityId] = e;
+            foreach (var i in snap.Issues)
+                if (!string.IsNullOrWhiteSpace(i.IssueId)) _issues[i.IssueId] = i;
+            foreach (var u in snap.Users)
+                if (!string.IsNullOrWhiteSpace(u.UserId)) _users[u.UserId] = u;
+            _logger.LogInformation("Loaded {Entities} entities, {Issues} issues, {Users} users from {Path}",
+                _entities.Count, _issues.Count, _users.Count, _storePath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to load local spanner_store.json");
+        }
+    }
+
+    private void SaveToDisk()
+    {
+        try
+        {
+            lock (_fileLock)
+            {
+                var snap = new LocalSnapshot
+                {
+                    Entities = _entities.Values.ToList(),
+                    Issues = _issues.Values.ToList(),
+                    Users = _users.Values.ToList(),
+                };
+                var tmp = _storePath + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(snap));
+                File.Move(tmp, _storePath, overwrite: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to persist spanner_store.json");
+        }
+    }
+
+    private async Task HydrateFromBigQueryAsync()
+    {
+        try
+        {
+            var bqProjectId = _configuration["BigQuery:ProjectId"] ?? "rating-495c2";
+            var bq = await BigQueryClient.CreateAsync(bqProjectId);
+            var sql = $@"
+                SELECT entity_id, name, entity_type, category, description, image_url, location, created_by, created_at
+                FROM `{bqProjectId}.rating_raw.entities`
+                WHERE entity_id IS NOT NULL
+                ORDER BY created_at DESC
+                LIMIT 200";
+            var rows = await bq.ExecuteQueryAsync(sql, parameters: null);
+            var restored = 0;
+            foreach (var row in rows)
+            {
+                var id = row["entity_id"]?.ToString() ?? "";
+                if (string.IsNullOrWhiteSpace(id) || _entities.ContainsKey(id)) continue;
+                var loc = row["location"]?.ToString() ?? "";
+                var ent = new Entity
+                {
+                    EntityId = id,
+                    Name = row["name"]?.ToString() ?? "Untitled",
+                    EntityType = row["entity_type"]?.ToString() ?? "PLACE",
+                    Category = row["category"]?.ToString() ?? "GENERAL",
+                    Description = row["description"]?.ToString() ?? "",
+                    ImageUrl = row["image_url"]?.ToString() ?? "",
+                    OverallRating = 0,
+                    TotalReviews = 0,
+                    VerifiedReviews = 0,
+                    Locations = !string.IsNullOrWhiteSpace(loc)
+                        ? new List<EntityLocation>
+                        {
+                            new EntityLocation
+                            {
+                                EntityId = id,
+                                LocationId = Guid.NewGuid().ToString("N"),
+                                Name = row["name"]?.ToString() ?? "",
+                                AddressLine1 = loc,
+                            }
+                        }
+                        : new List<EntityLocation>(),
+                    CreatedAt = row["created_at"] is DateTime dt ? dt : DateTime.UtcNow,
+                };
+                _entities[id] = ent;
+                restored++;
+            }
+            if (restored > 0)
+            {
+                SaveToDisk();
+                _logger.LogInformation("Hydrated {Count} historical entities from BigQuery rating_raw.entities", restored);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "BigQuery entity hydration skipped: {Message}", ex.Message);
+        }
     }
 
     private void InitRatingCriteria()
@@ -106,7 +231,7 @@ public class SpannerService : ISpannerService
             EntityType = request.EntityType,
             Category = request.Category,
             Description = request.Description,
-            ImageUrl = request.ImageUrl ?? "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500",
+            ImageUrl = request.ImageUrl ?? string.Empty,
             OverallRating = 0.0,
             TotalReviews = 0,
             VerifiedReviews = 0,
@@ -160,6 +285,7 @@ public class SpannerService : ISpannerService
             }
         }
 
+        SaveToDisk();
         return entity;
     }
 
@@ -190,8 +316,8 @@ public class SpannerService : ISpannerService
             EntityId = entityId,
             ReviewId = Guid.NewGuid().ToString("N"),
             UserId = request.UserId ?? "user-live",
-            UserName = "Community User",
-            UserPhotoUrl = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100",
+            UserName = !string.IsNullOrWhiteSpace(request.UserName) ? request.UserName : "Rating Member",
+            UserPhotoUrl = request.UserPhotoUrl ?? string.Empty,
             OverallRating = request.OverallRating,
             Title = request.Title,
             ReviewText = request.ReviewText,
@@ -224,6 +350,7 @@ public class SpannerService : ISpannerService
                 entity.VerifiedReviews++;
             }
             entity.OverallRating = Math.Round(entity.RecentReviews.Average(r => r.OverallRating), 1);
+            SaveToDisk();
         }
 
         if (_useCloudSpanner)
@@ -345,6 +472,7 @@ public class SpannerService : ISpannerService
             }
         }
 
+        SaveToDisk();
         return issue;
     }
 
@@ -353,6 +481,7 @@ public class SpannerService : ISpannerService
         if (_issues.TryGetValue(issueId, out var issue))
         {
             issue.ConfirmationsCount++;
+            SaveToDisk();
             return await Task.FromResult(true);
         }
         return await Task.FromResult(false);
@@ -366,6 +495,7 @@ public class SpannerService : ISpannerService
             issue.OfficialResponse = request.OfficialResponse;
             issue.RespondedBy = request.RespondedBy;
             issue.UpdatedAt = DateTime.UtcNow;
+            SaveToDisk();
             return await Task.FromResult<Issue?>(issue);
         }
         return await Task.FromResult<Issue?>(null);
@@ -426,6 +556,7 @@ public class SpannerService : ISpannerService
             }
         }
 
+        SaveToDisk();
         return profile;
     }
 }
