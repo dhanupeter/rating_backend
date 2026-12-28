@@ -115,7 +115,17 @@ public class SpannerService : ISpannerService
             foreach (var row in rows)
             {
                 var id = row["entity_id"]?.ToString() ?? "";
-                if (string.IsNullOrWhiteSpace(id) || _entities.ContainsKey(id)) continue;
+                if (string.IsNullOrWhiteSpace(id)) continue;
+                var bqCreatedBy = row["created_by"]?.ToString();
+                if (_entities.TryGetValue(id, out var existing))
+                {
+                    if (string.IsNullOrWhiteSpace(existing.CreatedBy) && !string.IsNullOrWhiteSpace(bqCreatedBy))
+                    {
+                        existing.CreatedBy = bqCreatedBy;
+                        restored++;
+                    }
+                    continue;
+                }
                 var loc = (row["location_label"] ?? row["city"])?.ToString() ?? "";
                 var ent = new Entity
                 {
@@ -128,6 +138,7 @@ public class SpannerService : ISpannerService
                     OverallRating = row["overall_rating"] != null ? Convert.ToDouble(row["overall_rating"]) : 0.0,
                     TotalReviews = row["total_reviews"] != null ? Convert.ToInt32(row["total_reviews"]) : 0,
                     VerifiedReviews = row["verified_reviews"] != null ? Convert.ToInt32(row["verified_reviews"]) : 0,
+                    CreatedBy = bqCreatedBy,
                     Locations = !string.IsNullOrWhiteSpace(loc)
                         ? new List<EntityLocation>
                         {
@@ -268,6 +279,7 @@ public class SpannerService : ISpannerService
             OverallRating = 0.0,
             TotalReviews = 0,
             VerifiedReviews = 0,
+            CreatedBy = request.CreatedBy,
             Locations = !string.IsNullOrEmpty(request.Location)
                 ? new List<EntityLocation>
                 {
