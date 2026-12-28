@@ -18,6 +18,7 @@ builder.Services.AddSingleton<IEmailOtpService, EmailOtpService>();
 builder.Services.AddSingleton<IBigQueryAnalyticsService, BigQueryAnalyticsService>();
 builder.Services.AddSingleton<IBigQueryWriter, BigQueryWriter>();
 builder.Services.AddSingleton<IEngagementService, EngagementService>();
+builder.Services.AddSingleton<SocialPlatformService>();
 
 // CORS configuration for Flutter mobile & web clients
 builder.Services.AddCors(options =>
