@@ -89,6 +89,19 @@ public class IssueVerificationSummary
     public List<IssueVerificationRecord> Verifications { get; set; } = new();
 }
 
+public class TrustScoreBreakdown
+{
+    public string UserId { get; set; } = string.Empty;
+    public int TrustScore { get; set; }
+    public int BaseScore { get; set; } = 100;
+    public int LikesReceived { get; set; }
+    public int CommentsReceived { get; set; }
+    public int PositiveIssueResponses { get; set; }
+    public int VerificationsGiven { get; set; }
+    public int LikesAndCommentsGiven { get; set; }
+    public string Tier { get; set; } = "New Member";
+}
+
 public interface IEngagementService
 {
     Task<DeviceRecord> RegisterDeviceAsync(string userId, string deviceId, string? rawFcmToken, string platform, string appVersion);
@@ -110,4 +123,6 @@ public interface IEngagementService
     Task<List<NotificationRecord>> GetNotificationsAsync(string userId);
     Task<bool> MarkNotificationReadAsync(string userId, string notificationId);
     Task<int> MarkAllNotificationsReadAsync(string userId);
+
+    Task<TrustScoreBreakdown> CalculateTrustScoreAsync(string userId);
 }

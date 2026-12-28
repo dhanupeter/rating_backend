@@ -32,6 +32,13 @@ public class UsersController : ControllerBase
             profile.UserId = Guid.NewGuid().ToString("N");
         }
         var created = await _spannerService.UpdateUserProfileAsync(profile);
+        var clientIp = Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',').FirstOrDefault()?.Trim()
+            ?? HttpContext.Connection.RemoteIpAddress?.ToString()
+            ?? "unknown";
+        var deviceInfo = Request.Headers["X-Device-Info"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(deviceInfo)) deviceInfo = Request.Headers.UserAgent.ToString();
+        var locationLabel = Request.Headers["X-User-Location"].FirstOrDefault() ?? "";
+        var sessionId = Guid.NewGuid().ToString("N");
 
         _ = _bq.InsertRowAsync("rating_raw", "user_profiles", new Dictionary<string, object?>
         {
@@ -43,7 +50,7 @@ public class UsersController : ControllerBase
             ["photo_url"] = created.PhotoUrl,
             ["login_provider"] = "GOOGLE",
             ["role"] = "USER",
-            ["reputation_score"] = created.ReputationScore ?? 0L,
+            ["reputation_score"] = created.ReputationScore ?? 100L,
             ["verified_reviews_count"] = created.VerifiedReviewsCount ?? 0L,
             ["helpful_votes_count"] = created.HelpfulVotesCount ?? 0L,
             ["is_verified"] = created.IsVerified ?? true,
@@ -55,14 +62,17 @@ public class UsersController : ControllerBase
 
         _ = _bq.InsertRowAsync("rating_raw", "security_sessions", new Dictionary<string, object?>
         {
-            ["session_id"] = Guid.NewGuid().ToString("N"),
+            ["session_id"] = sessionId,
             ["user_id"] = created.UserId,
             ["email"] = created.Email,
             ["auth_type"] = "GOOGLE_FIREBASE",
             ["action"] = "LOGIN_SUCCESS",
-            ["device_info"] = Request.Headers.UserAgent.ToString(),
+            ["ip_address"] = clientIp,
+            ["device_info"] = string.IsNullOrWhiteSpace(locationLabel) ? deviceInfo : $"{deviceInfo} | {locationLabel}",
         }, created.UserId, "LOGIN_SUCCESS");
 
+        Response.Headers["X-Session-Id"] = sessionId;
+        Response.Headers["X-Client-Ip"] = clientIp;
         return CreatedAtAction(nameof(GetProfile), new { userId = created.UserId }, created);
     }
 

@@ -34,9 +34,25 @@ public class EntitiesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<Entity>>> GetAll([FromQuery] string? type, [FromQuery] string? category)
+    public async Task<ActionResult<List<Entity>>> GetAll(
+        [FromQuery] string? type,
+        [FromQuery] string? category,
+        [FromQuery] string? search)
     {
         var entities = await _spannerService.GetAllEntitiesAsync(type, category);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var q = search.Trim();
+            entities = entities
+                .Where(e =>
+                    (e.Name?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (e.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (e.Category?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    e.Locations.Any(l =>
+                        (l.City?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                        (l.Name?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)))
+                .ToList();
+        }
         return Ok(entities);
     }
 

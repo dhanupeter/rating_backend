@@ -32,6 +32,9 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Protect Swagger behind Email OTP login gate (admin@connectnexa.in)
+app.UseMiddleware<Rating.API.Middleware.SwaggerOtpGateMiddleware>();
+
 // Configure Swagger for all environments
 app.UseSwagger();
 app.UseSwaggerUI(c =>

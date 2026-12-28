@@ -106,6 +106,15 @@ public class EngagementController : ControllerBase
     {
         return Ok(await _engagement.GetIssueVerificationsAsync(issueId));
     }
+
+    // ---- Dynamic Trust Score (Likes + Comments + Positive Responses + Verifications) ----
+    [HttpGet("users/{userId}/trust-score")]
+    public async Task<ActionResult<TrustScoreBreakdown>> GetTrustScore(string userId)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+            return BadRequest(new { message = "userId is required" });
+        return Ok(await _engagement.CalculateTrustScoreAsync(userId));
+    }
 }
 
 public class RegisterDeviceRequest

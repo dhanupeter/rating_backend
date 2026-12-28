@@ -540,4 +540,49 @@ public class EngagementService : IEngagementService
             return Task.FromResult(count);
         }
     }
+
+    public Task<TrustScoreBreakdown> CalculateTrustScoreAsync(string userId)
+    {
+        lock (_lock)
+        {
+            var likesGiven = _store.Likes.Count(l => string.Equals(l.UserId, userId, StringComparison.OrdinalIgnoreCase));
+            var commentsGiven = _store.Comments.Count(c => !c.IsDeleted && string.Equals(c.UserId, userId, StringComparison.OrdinalIgnoreCase));
+            var verificationsGiven = _store.Verifications.Count(v => string.Equals(v.UserId, userId, StringComparison.OrdinalIgnoreCase));
+
+            var likesReceived = _store.Notifications.Count(n =>
+                string.Equals(n.UserId, userId, StringComparison.OrdinalIgnoreCase) && n.Type == "LIKE");
+            var commentsReceived = _store.Notifications.Count(n =>
+                string.Equals(n.UserId, userId, StringComparison.OrdinalIgnoreCase) && n.Type == "COMMENT");
+            var positiveIssueResponses = _store.Notifications.Count(n =>
+                string.Equals(n.UserId, userId, StringComparison.OrdinalIgnoreCase) &&
+                n.Type == "ISSUE_VERIFY" &&
+                (n.Title.Contains("FIXED", StringComparison.OrdinalIgnoreCase) && !n.Title.Contains("NOT", StringComparison.OrdinalIgnoreCase)));
+
+            const int baseScore = 100;
+            var total = baseScore
+                + (likesReceived * 5)
+                + (commentsReceived * 8)
+                + (positiveIssueResponses * 12)
+                + (verificationsGiven * 15)
+                + ((likesGiven + commentsGiven) * 3);
+
+            var tier = total >= 500 ? "Platinum Trusted"
+                : total >= 300 ? "Gold Trusted"
+                : total >= 180 ? "Silver Verified"
+                : "Verified Member";
+
+            return Task.FromResult(new TrustScoreBreakdown
+            {
+                UserId = userId,
+                TrustScore = total,
+                BaseScore = baseScore,
+                LikesReceived = likesReceived,
+                CommentsReceived = commentsReceived,
+                PositiveIssueResponses = positiveIssueResponses,
+                VerificationsGiven = verificationsGiven,
+                LikesAndCommentsGiven = likesGiven + commentsGiven,
+                Tier = tier,
+            });
+        }
+    }
 }
