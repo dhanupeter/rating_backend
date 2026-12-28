@@ -265,6 +265,23 @@ public class EngagementService : IEngagementService
                 TargetType = typeNorm,
                 TargetId = targetId,
             }, sendPush: !isSelf);
+
+            // Also notify every other user who previously liked or commented on this post
+            foreach (var participantId in GetPostParticipants(targetId, userId, notifyUserId))
+            {
+                await CreateNotificationAsync(new NotificationRecord
+                {
+                    UserId = participantId,
+                    Title = "New Like on Post",
+                    Body = $"{userName} also liked {label}.",
+                    DetailMessage = $"{userName} also liked {label}.",
+                    Type = "LIKE",
+                    ActorUserId = userId,
+                    ActorName = userName,
+                    TargetType = typeNorm,
+                    TargetId = targetId,
+                }, sendPush: true);
+            }
         }
 
         return (liked, total);
@@ -340,9 +357,46 @@ public class EngagementService : IEngagementService
                 TargetType = typeNorm,
                 TargetId = targetId,
             }, sendPush: !isSelf);
+
+            // Also notify every other user who previously liked or commented on this post
+            var actorDisplay = comment.UserNickname ?? comment.UserName;
+            foreach (var participantId in GetPostParticipants(targetId, userId, notifyUserId))
+            {
+                await CreateNotificationAsync(new NotificationRecord
+                {
+                    UserId = participantId,
+                    Title = "New Comment on Post",
+                    Body = $"{actorDisplay} also commented on {label}.",
+                    DetailMessage = comment.CommentText,
+                    Type = "COMMENT",
+                    ActorUserId = userId,
+                    ActorName = actorDisplay,
+                    TargetType = typeNorm,
+                    TargetId = targetId,
+                }, sendPush: true);
+            }
         }
 
         return comment;
+    }
+
+    private List<string> GetPostParticipants(string targetId, string actorUserId, string alreadyNotifiedUserId)
+    {
+        lock (_lock)
+        {
+            var users = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var l in _store.Likes.Where(x => x.TargetId == targetId))
+            {
+                if (!string.IsNullOrWhiteSpace(l.UserId)) users.Add(l.UserId);
+            }
+            foreach (var c in _store.Comments.Where(x => x.TargetId == targetId && !x.IsDeleted))
+            {
+                if (!string.IsNullOrWhiteSpace(c.UserId)) users.Add(c.UserId);
+            }
+            users.Remove(actorUserId);
+            if (!string.IsNullOrWhiteSpace(alreadyNotifiedUserId)) users.Remove(alreadyNotifiedUserId);
+            return users.ToList();
+        }
     }
 
     public Task<List<CommentRecord>> GetCommentsAsync(string targetType, string targetId)
