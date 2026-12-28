@@ -106,7 +106,9 @@ public class SpannerService : ISpannerService
             var bqProjectId = _configuration["BigQuery:ProjectId"] ?? "rating-495c2";
             var bq = await BigQueryClient.CreateAsync(bqProjectId);
             var sql = $@"
-                SELECT entity_id, name, entity_type, category, description, image_url, location, created_by, created_at
+                SELECT entity_id, name, entity_type, category, description, image_url,
+                       location_label, city, latitude, longitude,
+                       overall_rating, total_reviews, verified_reviews, created_by, created_at
                 FROM `{bqProjectId}.rating_raw.entities`
                 WHERE entity_id IS NOT NULL
                 ORDER BY created_at DESC
@@ -117,7 +119,7 @@ public class SpannerService : ISpannerService
             {
                 var id = row["entity_id"]?.ToString() ?? "";
                 if (string.IsNullOrWhiteSpace(id) || _entities.ContainsKey(id)) continue;
-                var loc = row["location"]?.ToString() ?? "";
+                var loc = (row["location_label"] ?? row["city"])?.ToString() ?? "";
                 var ent = new Entity
                 {
                     EntityId = id,
@@ -126,9 +128,9 @@ public class SpannerService : ISpannerService
                     Category = row["category"]?.ToString() ?? "GENERAL",
                     Description = row["description"]?.ToString() ?? "",
                     ImageUrl = row["image_url"]?.ToString() ?? "",
-                    OverallRating = 0,
-                    TotalReviews = 0,
-                    VerifiedReviews = 0,
+                    OverallRating = row["overall_rating"] != null ? Convert.ToDouble(row["overall_rating"]) : 0.0,
+                    TotalReviews = row["total_reviews"] != null ? Convert.ToInt32(row["total_reviews"]) : 0,
+                    VerifiedReviews = row["verified_reviews"] != null ? Convert.ToInt32(row["verified_reviews"]) : 0,
                     Locations = !string.IsNullOrWhiteSpace(loc)
                         ? new List<EntityLocation>
                         {
@@ -138,6 +140,9 @@ public class SpannerService : ISpannerService
                                 LocationId = Guid.NewGuid().ToString("N"),
                                 Name = row["name"]?.ToString() ?? "",
                                 AddressLine1 = loc,
+                                City = row["city"]?.ToString() ?? "",
+                                Latitude = row["latitude"] != null ? Convert.ToDouble(row["latitude"]) : 0.0,
+                                Longitude = row["longitude"] != null ? Convert.ToDouble(row["longitude"]) : 0.0,
                             }
                         }
                         : new List<EntityLocation>(),
