@@ -248,22 +248,23 @@ public class EngagementService : IEngagementService
             }, userId, "LIKED");
         }
 
-        if (liked && !string.IsNullOrWhiteSpace(ownerUserId) &&
-            !string.Equals(ownerUserId, userId, StringComparison.OrdinalIgnoreCase))
+        if (liked)
         {
+            var notifyUserId = !string.IsNullOrWhiteSpace(ownerUserId) ? ownerUserId : userId;
+            var isSelf = string.Equals(notifyUserId, userId, StringComparison.OrdinalIgnoreCase);
             var label = string.IsNullOrWhiteSpace(targetTitle) ? typeNorm.ToLowerInvariant() : targetTitle;
             await CreateNotificationAsync(new NotificationRecord
             {
-                UserId = ownerUserId,
-                Title = "New Like",
-                Body = $"{userName} liked your {label}.",
-                DetailMessage = $"{userName} liked your {label}.",
+                UserId = notifyUserId,
+                Title = isSelf ? "Liked" : "New Like",
+                Body = isSelf ? $"You liked {label}." : $"{userName} liked your {label}.",
+                DetailMessage = isSelf ? $"You liked {label}." : $"{userName} liked your {label}.",
                 Type = "LIKE",
                 ActorUserId = userId,
                 ActorName = userName,
                 TargetType = typeNorm,
                 TargetId = targetId,
-            });
+            }, sendPush: !isSelf);
         }
 
         return (liked, total);
@@ -321,22 +322,24 @@ public class EngagementService : IEngagementService
             ["is_deleted"] = false,
         }, comment.UserId, "COMMENT_ADDED");
 
-        if (!string.IsNullOrWhiteSpace(ownerUserId) &&
-            !string.Equals(ownerUserId, userId, StringComparison.OrdinalIgnoreCase))
         {
+            var notifyUserId = !string.IsNullOrWhiteSpace(ownerUserId) ? ownerUserId : userId;
+            var isSelf = string.Equals(notifyUserId, userId, StringComparison.OrdinalIgnoreCase);
             var label = string.IsNullOrWhiteSpace(targetTitle) ? typeNorm.ToLowerInvariant() : targetTitle;
             await CreateNotificationAsync(new NotificationRecord
             {
-                UserId = ownerUserId,
-                Title = "New Comment",
-                Body = $"{comment.UserNickname ?? comment.UserName} commented on your {label}.",
+                UserId = notifyUserId,
+                Title = isSelf ? "Comment Posted" : "New Comment",
+                Body = isSelf
+                    ? $"You commented on {label}."
+                    : $"{comment.UserNickname ?? comment.UserName} commented on your {label}.",
                 DetailMessage = comment.CommentText,
                 Type = "COMMENT",
                 ActorUserId = userId,
                 ActorName = comment.UserNickname ?? comment.UserName,
                 TargetType = typeNorm,
                 TargetId = targetId,
-            });
+            }, sendPush: !isSelf);
         }
 
         return comment;
