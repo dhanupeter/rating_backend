@@ -1,4 +1,4 @@
-﻿namespace Rating.API.DTOs;
+namespace Rating.API.DTOs;
 
 public class CreateEntityRequest
 {
@@ -11,7 +11,9 @@ public class CreateEntityRequest
     public double? Longitude { get; set; }
     public string ExternalUrl { get; set; } = string.Empty;
     public string ImageUrl { get; set; } = string.Empty;
-    public string CreatedBy { get; set; } = "user-1";
+    public string? CreatedBy { get; set; }
+    public string? CreatedByName { get; set; }
+    public string? CreatedByPhotoUrl { get; set; }
 }
 
 public class CreateReviewRequest

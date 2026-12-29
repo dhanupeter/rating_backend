@@ -17,6 +17,8 @@ public class Entity
     public long TotalReviews { get; set; }
     public long VerifiedReviews { get; set; }
     public string? CreatedBy { get; set; }
+    public string? CreatedByName { get; set; }
+    public string? CreatedByPhotoUrl { get; set; }
     public string Status { get; set; } = "ACTIVE"; // ACTIVE, HIDDEN, DELETED
     public bool IsHidden { get; set; }
     public bool IsDeleted { get; set; }

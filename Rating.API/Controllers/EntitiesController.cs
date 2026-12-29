@@ -117,7 +117,7 @@ public class EntitiesController : ControllerBase
             ["overall_rating"] = entity.OverallRating,
             ["total_reviews"] = entity.TotalReviews,
             ["verified_reviews"] = entity.VerifiedReviews,
-        }, "api-user", "ENTITY_CREATED");
+        }, !string.IsNullOrWhiteSpace(entity.CreatedBy) ? entity.CreatedBy : "api-user", "ENTITY_CREATED");
 
         return CreatedAtAction(nameof(GetById), new { id = entity.EntityId }, entity);
     }

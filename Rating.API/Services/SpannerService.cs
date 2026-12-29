@@ -96,12 +96,106 @@ public class SpannerService : ISpannerService
         }
     }
 
+    private static readonly HashSet<string> PlaceholderUserIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "anonymous", "api-user", "api-system", "user-live", "user-1",
+        "system", "community", "community user", "community member", "unknown", "null"
+    };
+
+    private static bool IsRealUserId(string? uid)
+    {
+        var v = uid?.Trim();
+        return !string.IsNullOrWhiteSpace(v) && !PlaceholderUserIds.Contains(v);
+    }
+
+    private void EnrichEntityCreator(Entity entity)
+    {
+        if (!IsRealUserId(entity.CreatedBy))
+        {
+            entity.CreatedBy = null;
+            return;
+        }
+        var uid = entity.CreatedBy!.Trim();
+        entity.CreatedBy = uid;
+        if (_users.TryGetValue(uid, out var user))
+        {
+            var full = user.FullName?.Trim();
+            if (!string.IsNullOrWhiteSpace(full) && !string.Equals(full, "User", StringComparison.OrdinalIgnoreCase))
+            {
+                entity.CreatedByName = full;
+            }
+            else if (!string.IsNullOrWhiteSpace(user.Nickname))
+            {
+                entity.CreatedByName = "@" + user.Nickname.Trim();
+            }
+            if (!string.IsNullOrWhiteSpace(user.PhotoUrl))
+            {
+                entity.CreatedByPhotoUrl = user.PhotoUrl.Trim();
+            }
+        }
+    }
+
     private async Task HydrateFromBigQueryAsync()
     {
         try
         {
             var bqProjectId = _configuration["BigQuery:ProjectId"] ?? "rating-495c2";
             var bq = await BigQueryClient.CreateAsync(bqProjectId);
+
+            // 1. Hydrate latest user profiles so creator names & photos resolve immediately
+            try
+            {
+                var userSql = $@"
+                    SELECT user_id, full_name, email, phone_number, photo_url, nickname,
+                           reputation_score, verified_reviews_count, helpful_votes_count
+                    FROM (
+                        SELECT *, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC) AS rn
+                        FROM `{bqProjectId}.rating_raw.user_profiles`
+                        WHERE user_id IS NOT NULL
+                    )
+                    WHERE rn = 1
+                    LIMIT 500";
+                var userRows = await bq.ExecuteQueryAsync(userSql, parameters: null);
+                foreach (var urow in userRows)
+                {
+                    var uid = urow["user_id"]?.ToString()?.Trim();
+                    if (!IsRealUserId(uid)) continue;
+                    var fullName = urow["full_name"]?.ToString()?.Trim();
+                    var photo = urow["photo_url"]?.ToString()?.Trim();
+                    var nick = urow["nickname"]?.ToString()?.Trim();
+                    if (_users.TryGetValue(uid!, out var existingUser))
+                    {
+                        if ((string.IsNullOrWhiteSpace(existingUser.FullName) || existingUser.FullName == "User") && !string.IsNullOrWhiteSpace(fullName))
+                            existingUser.FullName = fullName;
+                        if (string.IsNullOrWhiteSpace(existingUser.PhotoUrl) && !string.IsNullOrWhiteSpace(photo))
+                            existingUser.PhotoUrl = photo;
+                        if (string.IsNullOrWhiteSpace(existingUser.Nickname) && !string.IsNullOrWhiteSpace(nick))
+                            existingUser.Nickname = nick;
+                    }
+                    else
+                    {
+                        _users[uid!] = new UserProfile
+                        {
+                            UserId = uid!,
+                            FullName = !string.IsNullOrWhiteSpace(fullName) ? fullName : "User",
+                            Email = urow["email"]?.ToString() ?? "",
+                            PhoneNumber = urow["phone_number"]?.ToString() ?? "",
+                            PhotoUrl = photo ?? "",
+                            Nickname = nick,
+                            ReputationScore = urow["reputation_score"] != null ? Convert.ToInt64(urow["reputation_score"]) : 100L,
+                            VerifiedReviewsCount = urow["verified_reviews_count"] != null ? Convert.ToInt64(urow["verified_reviews_count"]) : 0L,
+                            HelpfulVotesCount = urow["helpful_votes_count"] != null ? Convert.ToInt64(urow["helpful_votes_count"]) : 0L,
+                            IsVerified = true,
+                        };
+                    }
+                }
+            }
+            catch (Exception uex)
+            {
+                _logger.LogWarning(uex, "BigQuery user profile hydration skipped: {Message}", uex.Message);
+            }
+
+            // 2. Hydrate entities and backfill valid CreatedBy (never placeholder api-user)
             var sql = $@"
                 SELECT entity_id, name, entity_type, category, description, image_url,
                        location_label, city, latitude, longitude,
@@ -116,14 +210,20 @@ public class SpannerService : ISpannerService
             {
                 var id = row["entity_id"]?.ToString() ?? "";
                 if (string.IsNullOrWhiteSpace(id)) continue;
-                var bqCreatedBy = row["created_by"]?.ToString();
+                var rawCreatedBy = row["created_by"]?.ToString();
+                var validCreatedBy = IsRealUserId(rawCreatedBy) ? rawCreatedBy!.Trim() : null;
                 if (_entities.TryGetValue(id, out var existing))
                 {
-                    if (string.IsNullOrWhiteSpace(existing.CreatedBy) && !string.IsNullOrWhiteSpace(bqCreatedBy))
+                    if (!IsRealUserId(existing.CreatedBy) && validCreatedBy != null)
                     {
-                        existing.CreatedBy = bqCreatedBy;
+                        existing.CreatedBy = validCreatedBy;
                         restored++;
                     }
+                    else if (!IsRealUserId(existing.CreatedBy))
+                    {
+                        existing.CreatedBy = null;
+                    }
+                    EnrichEntityCreator(existing);
                     continue;
                 }
                 var loc = (row["location_label"] ?? row["city"])?.ToString() ?? "";
@@ -138,7 +238,7 @@ public class SpannerService : ISpannerService
                     OverallRating = row["overall_rating"] != null ? Convert.ToDouble(row["overall_rating"]) : 0.0,
                     TotalReviews = row["total_reviews"] != null ? Convert.ToInt32(row["total_reviews"]) : 0,
                     VerifiedReviews = row["verified_reviews"] != null ? Convert.ToInt32(row["verified_reviews"]) : 0,
-                    CreatedBy = bqCreatedBy,
+                    CreatedBy = validCreatedBy,
                     Locations = !string.IsNullOrWhiteSpace(loc)
                         ? new List<EntityLocation>
                         {
@@ -156,6 +256,7 @@ public class SpannerService : ISpannerService
                         : new List<EntityLocation>(),
                     CreatedAt = row["created_at"] is DateTime dt ? dt : DateTime.UtcNow,
                 };
+                EnrichEntityCreator(ent);
                 _entities[id] = ent;
                 restored++;
             }
@@ -218,7 +319,9 @@ public class SpannerService : ISpannerService
         {
             list = list.Where(e => e.Category.Equals(category, StringComparison.OrdinalIgnoreCase));
         }
-        return await Task.FromResult(list.ToList());
+        var result = list.ToList();
+        foreach (var e in result) EnrichEntityCreator(e);
+        return await Task.FromResult(result);
     }
 
     public Task<(bool Ok, Entity? Entity, string? Error)> SetEntityVisibilityAsync(
@@ -252,6 +355,7 @@ public class SpannerService : ISpannerService
     public async Task<Entity?> GetEntityByIdAsync(string entityId)
     {
         _entities.TryGetValue(entityId, out var entity);
+        if (entity != null) EnrichEntityCreator(entity);
         return await Task.FromResult(entity);
     }
 
@@ -262,12 +366,14 @@ public class SpannerService : ISpannerService
             e.Category.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             (e.Brand != null && e.Brand.Contains(query, StringComparison.OrdinalIgnoreCase))
         ).ToList();
+        foreach (var e in list) EnrichEntityCreator(e);
         return await Task.FromResult(list);
     }
 
     public async Task<Entity> CreateEntityAsync(CreateEntityRequest request)
     {
         var entityId = Guid.NewGuid().ToString("N");
+        var validCreator = IsRealUserId(request.CreatedBy) ? request.CreatedBy!.Trim() : null;
         var entity = new Entity
         {
             EntityId = entityId,
@@ -279,7 +385,9 @@ public class SpannerService : ISpannerService
             OverallRating = 0.0,
             TotalReviews = 0,
             VerifiedReviews = 0,
-            CreatedBy = request.CreatedBy,
+            CreatedBy = validCreator,
+            CreatedByName = !string.IsNullOrWhiteSpace(request.CreatedByName) ? request.CreatedByName.Trim() : null,
+            CreatedByPhotoUrl = !string.IsNullOrWhiteSpace(request.CreatedByPhotoUrl) ? request.CreatedByPhotoUrl.Trim() : null,
             Locations = !string.IsNullOrEmpty(request.Location)
                 ? new List<EntityLocation>
                 {
@@ -296,6 +404,7 @@ public class SpannerService : ISpannerService
                 }
                 : new List<EntityLocation>()
         };
+        EnrichEntityCreator(entity);
 
         _entities[entity.EntityId] = entity;
 
