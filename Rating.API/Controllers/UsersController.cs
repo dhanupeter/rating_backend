@@ -9,11 +9,13 @@ namespace Rating.API.Controllers;
 public class UsersController : ControllerBase
 {
     private readonly ISpannerService _spannerService;
+    private readonly IEngagementService _engagementService;
     private readonly IBigQueryWriter _bq;
 
-    public UsersController(ISpannerService spannerService, IBigQueryWriter bq)
+    public UsersController(ISpannerService spannerService, IEngagementService engagementService, IBigQueryWriter bq)
     {
         _spannerService = spannerService;
+        _engagementService = engagementService;
         _bq = bq;
     }
 
@@ -21,6 +23,17 @@ public class UsersController : ControllerBase
     public async Task<ActionResult<UserProfile>> GetProfile(string userId)
     {
         var profile = await _spannerService.GetUserProfileAsync(userId);
+        try
+        {
+            var notifs = await _engagementService.GetNotificationsAsync(userId);
+            var ratingCount = notifs.Count(n => string.Equals(n.Type, "RATING", StringComparison.OrdinalIgnoreCase));
+            var likeCount = notifs.Count(n => string.Equals(n.Type, "LIKE", StringComparison.OrdinalIgnoreCase));
+            var liveReviews = Math.Max(profile.VerifiedReviewsCount ?? 0, ratingCount);
+            var liveHelpful = Math.Max(profile.HelpfulVotesCount ?? 0, likeCount);
+            profile.VerifiedReviewsCount = liveReviews;
+            profile.HelpfulVotesCount = liveHelpful;
+        }
+        catch { }
         return Ok(profile);
     }
 

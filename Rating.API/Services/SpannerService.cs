@@ -504,8 +504,27 @@ public class SpannerService : ISpannerService
                 entity.VerifiedReviews++;
             }
             entity.OverallRating = Math.Round(entity.RecentReviews.Average(r => r.OverallRating), 1);
-            SaveToDisk();
         }
+
+        if (!string.IsNullOrWhiteSpace(review.UserId))
+        {
+            if (!_users.TryGetValue(review.UserId, out var author))
+            {
+                author = new UserProfile
+                {
+                    UserId = review.UserId,
+                    FullName = review.UserName,
+                    PhotoUrl = review.UserPhotoUrl,
+                    ReputationScore = 100,
+                    VerifiedReviewsCount = 0,
+                    HelpfulVotesCount = 0,
+                };
+                _users[review.UserId] = author;
+            }
+            author.VerifiedReviewsCount = (author.VerifiedReviewsCount ?? 0) + 1;
+            author.ReputationScore = (author.ReputationScore ?? 100) + 10;
+        }
+        SaveToDisk();
 
         if (_useCloudSpanner)
         {
@@ -548,6 +567,12 @@ public class SpannerService : ISpannerService
             if (rev != null)
             {
                 rev.HelpfulVotes++;
+                if (!string.IsNullOrWhiteSpace(rev.UserId) && _users.TryGetValue(rev.UserId, out var author))
+                {
+                    author.HelpfulVotesCount = (author.HelpfulVotesCount ?? 0) + 1;
+                    author.ReputationScore = (author.ReputationScore ?? 100) + 2;
+                }
+                SaveToDisk();
                 return await Task.FromResult(true);
             }
         }
