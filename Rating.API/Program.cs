@@ -267,7 +267,7 @@ AppVersionState ReadAppVersionState()
             LatestVersionName = "1.0.1",
             MinRequiredBuildNumber = 0,
             PlayStoreUrl = defaultPlayStoreUrl,
-            ReleaseNotes = "New improvements, bug fixes, and features are ready on Google Play!",
+            ReleaseNotes = "The latest version of Rating is now available on Google Play. Tap to update!",
             ForceUpdate = false,
             UpdatedAt = DateTime.UtcNow,
         };
@@ -298,9 +298,7 @@ app.MapPost("/api/app-version", async (AppVersionUpdateRequest req, INotificatio
         LatestVersionName = string.IsNullOrWhiteSpace(req.LatestVersionName) ? current.LatestVersionName : req.LatestVersionName.Trim(),
         MinRequiredBuildNumber = req.MinRequiredBuildNumber ?? current.MinRequiredBuildNumber,
         PlayStoreUrl = string.IsNullOrWhiteSpace(req.PlayStoreUrl) ? defaultPlayStoreUrl : req.PlayStoreUrl.Trim(),
-        ReleaseNotes = string.IsNullOrWhiteSpace(req.ReleaseNotes)
-            ? "A new version of Rating is available on Google Play. Tap to update!"
-            : req.ReleaseNotes.Trim(),
+        ReleaseNotes = "The latest version of Rating is now available on Google Play. Tap to update!",
         ForceUpdate = req.ForceUpdate ?? false,
         UpdatedAt = DateTime.UtcNow,
     };
@@ -311,8 +309,8 @@ app.MapPost("/api/app-version", async (AppVersionUpdateRequest req, INotificatio
         try
         {
             await notifications.SendPushNotificationAsync(
-                title: $"New Rating Update Ready (v{nextState.LatestVersionName})",
-                body: $"{nextState.ReleaseNotes} — Tap to update on Google Play.",
+                title: "Rating App Updated",
+                body: "The latest version of Rating is now available on Google Play. Tap to update!",
                 topic: "app_updates",
                 data: new Dictionary<string, string>
                 {

@@ -8,6 +8,9 @@
 
 ---
 
+## Latest Changes on `stage` (Ready to Merge → `main`)
+- **Clean app update push notifications**: `/api/app-version` now sends a clean generic update message (`"Rating App Updated"` / `"The latest version of Rating is now available on Google Play. Tap to update!"`) instead of raw release details.
+
 ## Latest Shipped Changes (2026-12-30)
 - **`2a70faa`** — Add creator-only delete endpoints and activity-based Trusted User scoring.
 - **`19c5b77`** — Add `/api/app-version` endpoints and FCM `app_updates` broadcast.
