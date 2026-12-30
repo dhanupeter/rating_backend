@@ -1,3 +1,4 @@
+using Rating.API.Models;
 using Rating.API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -110,16 +111,18 @@ app.MapGet("/health/database", async (ISpannerService spanner) =>
 app.MapGet("/item/{id}", async (string id, ISpannerService spanner) =>
 {
     var entity = await spanner.GetEntityByIdAsync(id);
-    var title = System.Net.WebUtility.HtmlEncode(entity?.Name ?? "Rate Anything");
+    var title = System.Net.WebUtility.HtmlEncode(entity?.Name ?? "Rating");
     var desc = System.Net.WebUtility.HtmlEncode(
         entity != null
             ? $"{entity.OverallRating:0.0}/5 stars ({entity.TotalReviews} reviews) — {entity.Description}"
-            : "View verified reviews, photos & community alerts on Rate Anything.");
+            : "View verified reviews, photos & community alerts on Rating.");
     var img = System.Net.WebUtility.HtmlEncode(entity?.ImageUrl ?? "");
     var ogImageTag = string.IsNullOrWhiteSpace(img) ? "" : $"<meta property=\"og:image\" content=\"{img}\" />";
     var imgHtml = string.IsNullOrWhiteSpace(img) ? "" : $"<img src=\"{img}\" alt=\"{title}\" style=\"width:100%;max-height:280px;object-fit:cover;border-radius:14px;margin-bottom:16px;\" />";
-    var appLink = $"ratingapp://item/{System.Net.WebUtility.UrlEncode(id)}";
+    var encodedId = System.Net.WebUtility.UrlEncode(id);
+    var appLink = $"ratingapp://item/{encodedId}";
     var playLink = "https://play.google.com/store/apps/details?id=com.ratingplatform.rating";
+    var intentLink = $"intent://item/{encodedId}#Intent;scheme=ratingapp;package=com.ratingplatform.rating;S.browser_fallback_url={System.Net.WebUtility.UrlEncode(playLink)};end";
 
     var html = $$"""
     <!doctype html>
@@ -127,7 +130,7 @@ app.MapGet("/item/{id}", async (string id, ISpannerService spanner) =>
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width,initial-scale=1" />
-      <title>{{title}} — Rate Anything</title>
+      <title>{{title}} — Rating</title>
       <meta property="og:title" content="{{title}}" />
       <meta property="og:description" content="{{desc}}" />
       <meta property="og:type" content="website" />
@@ -136,13 +139,13 @@ app.MapGet("/item/{id}", async (string id, ISpannerService spanner) =>
       <meta name="twitter:title" content="{{title}}" />
       <meta name="twitter:description" content="{{desc}}" />
       <style>
-        body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:#F9FAFB; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px; color:#2D3136; }
-        .card { background:#fff; max-width:420px; width:100%; border-radius:20px; padding:20px; box-shadow:0 12px 32px rgba(0,0,0,.08); border:1px solid #E5E7EB; text-align:center; }
+        body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:#FFFBF8; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px; color:#23140E; }
+        .card { background:#fff; max-width:420px; width:100%; border-radius:20px; padding:20px; box-shadow:0 12px 32px rgba(255,90,44,.12); border:1px solid #F2DFD5; text-align:center; }
         h1 { margin:0 0 8px; font-size:22px; }
-        p { margin:0 0 20px; font-size:14px; color:#6B7280; line-height:1.45; }
+        p { margin:0 0 20px; font-size:14px; color:#7A5A4D; line-height:1.45; }
         a.btn { display:block; padding:14px; border-radius:14px; text-decoration:none; font-weight:800; font-size:15px; margin-bottom:10px; }
-        .primary { background:linear-gradient(90deg,#F57C20,#EAB308); color:#fff; }
-        .secondary { background:#F3F4F6; color:#2D3136; }
+        .primary { background:linear-gradient(90deg,#FF5A2C,#FFB020); color:#fff; }
+        .secondary { background:#FFF2EC; color:#23140E; }
       </style>
     </head>
     <body>
@@ -150,17 +153,89 @@ app.MapGet("/item/{id}", async (string id, ISpannerService spanner) =>
         {{imgHtml}}
         <h1>{{title}}</h1>
         <p>{{desc}}</p>
-        <a class="btn primary" href="{{appLink}}">Open in Rate Anything App</a>
+        <a class="btn primary" href="{{intentLink}}">Open in Rating App</a>
         <a class="btn secondary" href="{{playLink}}">Get it on Google Play</a>
       </div>
       <script>
-        setTimeout(function () { window.location.href = "{{appLink}}"; }, 250);
+        (function () {
+          var isAndroid = /Android/i.test(navigator.userAgent || "");
+          window.location.href = isAndroid ? "{{intentLink}}" : "{{appLink}}";
+        })();
       </script>
     </body>
     </html>
     """;
     return Results.Content(html, "text/html; charset=utf-8");
 });
+
+// Profile QR & Share Deep-Link Page (/u/{userId} and /profile/{userId}) -> opens Rating app directly
+async Task<IResult> RenderProfileDeepLinkPage(string userId, ISpannerService spanner)
+{
+    UserProfile? profile = null;
+    try { profile = await spanner.GetUserProfileAsync(userId); } catch { }
+    var name = System.Net.WebUtility.HtmlEncode(
+        !string.IsNullOrWhiteSpace(profile?.FullName) ? profile!.FullName : "Rating Member");
+    var handle = !string.IsNullOrWhiteSpace(profile?.Nickname)
+        ? "@" + System.Net.WebUtility.HtmlEncode(profile!.Nickname!.TrimStart('@'))
+        : "";
+    var trustPts = profile?.ReputationScore ?? 0;
+    var desc = System.Net.WebUtility.HtmlEncode(
+        $"Trust Score: {trustPts} pts · View verified reviews, followers & badges on Rating.");
+    var photo = System.Net.WebUtility.HtmlEncode(profile?.PhotoUrl ?? "");
+    var ogImageTag = string.IsNullOrWhiteSpace(photo) ? "" : $"<meta property=\"og:image\" content=\"{photo}\" />";
+    var avatarHtml = string.IsNullOrWhiteSpace(photo)
+        ? $"<div style=\"width:84px;height:84px;border-radius:50%;margin:0 auto 14px;background:linear-gradient(135deg,#FF5A2C,#FFB020);color:#fff;font-size:34px;font-weight:900;display:flex;align-items:center;justify-content:center;\">{name[0]}</div>"
+        : $"<img src=\"{photo}\" alt=\"{name}\" style=\"width:84px;height:84px;border-radius:50%;object-fit:cover;margin:0 auto 14px;border:3px solid #FF5A2C;\" />";
+    var encodedId = System.Net.WebUtility.UrlEncode(userId);
+    var appLink = $"ratingapp://user/{encodedId}";
+    var playLink = "https://play.google.com/store/apps/details?id=com.ratingplatform.rating";
+    var intentLink = $"intent://user/{encodedId}#Intent;scheme=ratingapp;package=com.ratingplatform.rating;S.browser_fallback_url={System.Net.WebUtility.UrlEncode(playLink)};end";
+
+    var html = $$"""
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width,initial-scale=1" />
+      <title>{{name}} — Rating Profile</title>
+      <meta property="og:title" content="{{name}} on Rating" />
+      <meta property="og:description" content="{{desc}}" />
+      <meta property="og:type" content="profile" />
+      {{ogImageTag}}
+      <style>
+        body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:#FFFBF8; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px; color:#23140E; }
+        .card { background:#fff; max-width:400px; width:100%; border-radius:22px; padding:24px; box-shadow:0 12px 32px rgba(255,90,44,.14); border:1px solid #F2DFD5; text-align:center; }
+        h1 { margin:0 0 4px; font-size:22px; }
+        .handle { color:#FF5A2C; font-weight:800; font-size:13px; margin:0 0 8px; }
+        p { margin:0 0 20px; font-size:14px; color:#7A5A4D; line-height:1.45; }
+        a.btn { display:block; padding:14px; border-radius:14px; text-decoration:none; font-weight:800; font-size:15px; margin-bottom:10px; }
+        .primary { background:linear-gradient(90deg,#FF5A2C,#FFB020); color:#fff; }
+        .secondary { background:#FFF2EC; color:#23140E; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        {{avatarHtml}}
+        <h1>{{name}}</h1>
+        <div class="handle">{{handle}}</div>
+        <p>{{desc}}</p>
+        <a class="btn primary" href="{{intentLink}}">Open Profile in Rating App</a>
+        <a class="btn secondary" href="{{playLink}}">Get Rating on Google Play</a>
+      </div>
+      <script>
+        (function () {
+          var isAndroid = /Android/i.test(navigator.userAgent || "");
+          window.location.href = isAndroid ? "{{intentLink}}" : "{{appLink}}";
+        })();
+      </script>
+    </body>
+    </html>
+    """;
+    return Results.Content(html, "text/html; charset=utf-8");
+}
+
+app.MapGet("/u/{userId}", RenderProfileDeepLinkPage);
+app.MapGet("/profile/{userId}", RenderProfileDeepLinkPage);
 
 app.MapControllers();
 

@@ -617,8 +617,8 @@ public class SpannerService : ISpannerService
             ImageUrl = request.ImageUrl ?? "https://images.unsplash.com/photo-1544724569-5f546fd6f2b5?w=500",
             Status = "Open",
             ConfirmationsCount = 1,
-            ReportedByUserId = request.ReportedByUserId ?? "user-live",
-            ReportedByUserName = "Community User"
+            ReportedByUserId = string.IsNullOrWhiteSpace(request.ReportedByUserId) ? "user-live" : request.ReportedByUserId.Trim(),
+            ReportedByUserName = string.IsNullOrWhiteSpace(request.ReportedByUserName) ? "Community User" : request.ReportedByUserName.Trim()
         };
         _issues[issue.IssueId] = issue;
 
