@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Rating.API.DTOs;
 using Rating.API.Models;
 using Rating.API.Services;
@@ -64,7 +64,7 @@ public class IssuesController : ControllerBase
             {
                 UserId = request.ReportedByUserId,
                 Title = "Report Submitted",
-                Body = $"Your report \"{issue.Title}\" is live for community verification.",
+                Body = $"Your report \"{issue.Title}\" is live for community updates.",
                 DetailMessage = issue.Description ?? string.Empty,
                 Type = "REPORT",
                 ActorUserId = request.ReportedByUserId,
@@ -107,5 +107,22 @@ public class IssuesController : ControllerBase
         }
 
         return Ok(updated);
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(string id, [FromQuery] string userId)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return BadRequest(new { message = "userId is required" });
+        }
+        var (ok, error) = await _spannerService.DeleteIssueAsync(id, userId.Trim());
+        if (!ok)
+        {
+            return error == "Issue not found"
+                ? NotFound(new { message = error })
+                : StatusCode(403, new { message = error });
+        }
+        return Ok(new { success = true, deleted = true, issueId = id });
     }
 }

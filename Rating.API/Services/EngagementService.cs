@@ -6,6 +6,7 @@ namespace Rating.API.Services;
 
 public class EngagementService : IEngagementService
 {
+    private readonly ISpannerService _spanner;
     private readonly INotificationService _notificationService;
     private readonly IBigQueryWriter _bq;
     private readonly ILogger<EngagementService> _logger;
@@ -23,8 +24,9 @@ public class EngagementService : IEngagementService
         public List<NotificationRecord> Notifications { get; set; } = new();
     }
 
-    public EngagementService(INotificationService notificationService, IBigQueryWriter bq, ILogger<EngagementService> logger)
+    public EngagementService(ISpannerService spanner, INotificationService notificationService, IBigQueryWriter bq, ILogger<EngagementService> logger)
     {
+        _spanner = spanner;
         _notificationService = notificationService;
         _bq = bq;
         _logger = logger;
@@ -504,7 +506,7 @@ public class EngagementService : IEngagementService
                 UserId = reporterUserId,
                 Title = $"Issue Review: {label}",
                 Body = $"{record.UserName} marked \"{titleText}\" as {label}.",
-                DetailMessage = string.IsNullOrWhiteSpace(notes) ? $"Verified as {label}." : notes!,
+                DetailMessage = string.IsNullOrWhiteSpace(notes) ? $"Marked as {label} by community." : notes!,
                 Type = "ISSUE_VERIFY",
                 ActorUserId = userId,
                 ActorName = record.UserName,
@@ -638,13 +640,32 @@ public class EngagementService : IEngagementService
         }
     }
 
-    public Task<TrustScoreBreakdown> CalculateTrustScoreAsync(string userId)
+    public async Task<TrustScoreBreakdown> CalculateTrustScoreAsync(string userId)
     {
+        var issuesReported = 0;
+        var issuesFixed = 0;
+        try
+        {
+            var issues = await _spanner.GetAllIssuesAsync();
+            foreach (var iss in issues)
+            {
+                if (!string.Equals(iss.ReportedByUserId, userId, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                issuesReported++;
+                if (string.Equals(iss.Status, "Fixed", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(iss.Status, "Resolved", StringComparison.OrdinalIgnoreCase))
+                {
+                    issuesFixed++;
+                }
+            }
+        }
+        catch { }
+
         lock (_lock)
         {
             var likesGiven = _store.Likes.Count(l => string.Equals(l.UserId, userId, StringComparison.OrdinalIgnoreCase));
             var commentsGiven = _store.Comments.Count(c => !c.IsDeleted && string.Equals(c.UserId, userId, StringComparison.OrdinalIgnoreCase));
-            var verificationsGiven = _store.Verifications.Count(v => string.Equals(v.UserId, userId, StringComparison.OrdinalIgnoreCase));
+            var fixedChecksGiven = _store.Verifications.Count(v => string.Equals(v.UserId, userId, StringComparison.OrdinalIgnoreCase));
 
             var likesReceived = _store.Notifications.Count(n =>
                 string.Equals(n.UserId, userId, StringComparison.OrdinalIgnoreCase) && n.Type == "LIKE");
@@ -655,31 +676,44 @@ public class EngagementService : IEngagementService
                 n.Type == "ISSUE_VERIFY" &&
                 (n.Title.Contains("FIXED", StringComparison.OrdinalIgnoreCase) && !n.Title.Contains("NOT", StringComparison.OrdinalIgnoreCase)));
 
+            var resolvedActivity = issuesFixed + positiveIssueResponses;
+            var commentsActivity = commentsGiven + commentsReceived;
+
             const int baseScore = 100;
             var total = baseScore
-                + (likesReceived * 5)
-                + (commentsReceived * 8)
+                + (issuesReported * 15)
+                + (issuesFixed * 25)
                 + (positiveIssueResponses * 12)
-                + (verificationsGiven * 15)
-                + ((likesGiven + commentsGiven) * 3);
+                + (fixedChecksGiven * 15)
+                + (commentsGiven * 6)
+                + (commentsReceived * 8)
+                + (likesReceived * 4)
+                + (likesGiven * 2);
+
+            var isTrustedUser = total >= 160 || (issuesReported + resolvedActivity + fixedChecksGiven + commentsGiven) >= 3;
 
             var tier = total >= 500 ? "Platinum Trusted"
                 : total >= 300 ? "Gold Trusted"
-                : total >= 180 ? "Silver Verified"
-                : "Verified Member";
+                : isTrustedUser ? "Trusted User"
+                : "Active Member";
 
-            return Task.FromResult(new TrustScoreBreakdown
+            return new TrustScoreBreakdown
             {
                 UserId = userId,
                 TrustScore = total,
                 BaseScore = baseScore,
-                LikesReceived = likesReceived,
+                IssuesReported = issuesReported,
+                IssuesFixed = Math.Max(issuesFixed, positiveIssueResponses),
+                CommentsGiven = commentsGiven,
                 CommentsReceived = commentsReceived,
+                CommentsActivity = commentsActivity,
+                LikesReceived = likesReceived,
                 PositiveIssueResponses = positiveIssueResponses,
-                VerificationsGiven = verificationsGiven,
+                VerificationsGiven = fixedChecksGiven,
                 LikesAndCommentsGiven = likesGiven + commentsGiven,
+                IsTrustedUser = isTrustedUser,
                 Tier = tier,
-            });
+            };
         }
     }
 }

@@ -115,7 +115,7 @@ app.MapGet("/item/{id}", async (string id, ISpannerService spanner) =>
     var desc = System.Net.WebUtility.HtmlEncode(
         entity != null
             ? $"{entity.OverallRating:0.0}/5 stars ({entity.TotalReviews} reviews) — {entity.Description}"
-            : "View verified reviews, photos & community alerts on Rating.");
+            : "View community reviews, photos & local alerts on Rating.");
     var img = System.Net.WebUtility.HtmlEncode(entity?.ImageUrl ?? "");
     var ogImageTag = string.IsNullOrWhiteSpace(img) ? "" : $"<meta property=\"og:image\" content=\"{img}\" />";
     var imgHtml = string.IsNullOrWhiteSpace(img) ? "" : $"<img src=\"{img}\" alt=\"{title}\" style=\"width:100%;max-height:280px;object-fit:cover;border-radius:14px;margin-bottom:16px;\" />";
@@ -180,7 +180,7 @@ async Task<IResult> RenderProfileDeepLinkPage(string userId, ISpannerService spa
         : "";
     var trustPts = profile?.ReputationScore ?? 0;
     var desc = System.Net.WebUtility.HtmlEncode(
-        $"Trust Score: {trustPts} pts · View verified reviews, followers & badges on Rating.");
+        $"Trust Score: {trustPts} pts · View reviews, reported issues & activity on Rating.");
     var rawPhoto = profile?.PhotoUrl ?? "";
     var photo = rawPhoto.StartsWith("http", StringComparison.OrdinalIgnoreCase)
         ? System.Net.WebUtility.HtmlEncode(rawPhoto)

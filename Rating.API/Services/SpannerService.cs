@@ -330,8 +330,11 @@ public class SpannerService : ISpannerService
         if (!_entities.TryGetValue(entityId, out var entity))
             return Task.FromResult<(bool, Entity?, string?)>((false, null, "Entity not found"));
 
-        if (!string.IsNullOrWhiteSpace(entity.CreatedBy) &&
-            !string.Equals(entity.CreatedBy, actorUserId, StringComparison.OrdinalIgnoreCase))
+        EnrichEntityCreator(entity);
+
+        if (string.IsNullOrWhiteSpace(actorUserId) ||
+            !IsRealUserId(entity.CreatedBy) ||
+            !string.Equals(entity.CreatedBy, actorUserId.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             return Task.FromResult<(bool, Entity?, string?)>((false, null, "Only the post creator can hide or delete this post"));
         }
@@ -355,16 +358,18 @@ public class SpannerService : ISpannerService
     public async Task<Entity?> GetEntityByIdAsync(string entityId)
     {
         _entities.TryGetValue(entityId, out var entity);
-        if (entity != null) EnrichEntityCreator(entity);
+        if (entity == null || entity.IsDeleted) return null;
+        EnrichEntityCreator(entity);
         return await Task.FromResult(entity);
     }
 
     public async Task<List<Entity>> SearchEntitiesAsync(string query)
     {
         var list = _entities.Values.Where(e =>
-            e.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            !e.IsDeleted && !e.IsHidden &&
+            (e.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             e.Category.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-            (e.Brand != null && e.Brand.Contains(query, StringComparison.OrdinalIgnoreCase))
+            (e.Brand != null && e.Brand.Contains(query, StringComparison.OrdinalIgnoreCase)))
         ).ToList();
         foreach (var e in list) EnrichEntityCreator(e);
         return await Task.FromResult(list);
@@ -684,6 +689,23 @@ public class SpannerService : ISpannerService
             return await Task.FromResult<Issue?>(issue);
         }
         return await Task.FromResult<Issue?>(null);
+    }
+
+    public Task<(bool Ok, string? Error)> DeleteIssueAsync(string issueId, string actorUserId)
+    {
+        if (!_issues.TryGetValue(issueId, out var issue))
+            return Task.FromResult<(bool, string?)>((false, "Issue not found"));
+
+        if (string.IsNullOrWhiteSpace(actorUserId) ||
+            !IsRealUserId(issue.ReportedByUserId) ||
+            !string.Equals(issue.ReportedByUserId, actorUserId.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.FromResult<(bool, string?)>((false, "Only the reporter can delete this issue"));
+        }
+
+        _issues.TryRemove(issueId, out _);
+        SaveToDisk();
+        return Task.FromResult<(bool, string?)>((true, null));
     }
 
     // User Profiles - Read and write purely through Cloud Spanner

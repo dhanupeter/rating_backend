@@ -343,8 +343,8 @@ public class CommunityFeatureService
         {
             EntityId = entityId.Trim(),
             ResponderUserId = responderUserId.Trim(),
-            ResponderName = string.IsNullOrWhiteSpace(responderName) ? "Verified Representative" : responderName.Trim(),
-            RoleLabel = string.IsNullOrWhiteSpace(roleLabel) ? "Verified Owner" : roleLabel.Trim(),
+            ResponderName = string.IsNullOrWhiteSpace(responderName) ? "Representative" : responderName.Trim(),
+            RoleLabel = string.IsNullOrWhiteSpace(roleLabel) ? "Owner" : roleLabel.Trim(),
             ResponseText = responseText.Trim(),
             ProofPhotoUrl = string.IsNullOrWhiteSpace(proofPhotoUrl) ? null : proofPhotoUrl.Trim(),
         };
@@ -360,6 +360,7 @@ public class CommunityFeatureService
     public async Task<List<LeaderboardEntry>> GetLeaderboardAsync(int limit = 25)
     {
         var entities = await _spanner.GetAllEntitiesAsync();
+        var issues = await _spanner.GetAllIssuesAsync();
         var map = new Dictionary<string, (string Name, string Photo, int Reviews, int Helpful, HashSet<string> ActiveDays)>(
             StringComparer.OrdinalIgnoreCase);
 
@@ -387,6 +388,16 @@ public class CommunityFeatureService
             }
         }
 
+        foreach (var iss in issues)
+        {
+            if (!string.IsNullOrWhiteSpace(iss.ReportedByUserId))
+            {
+                var fixedBonus = string.Equals(iss.Status, "Fixed", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(iss.Status, "Resolved", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+                Touch(iss.ReportedByUserId, iss.ReportedByUserName ?? "Rating Member", string.Empty, 0, fixedBonus, iss.CreatedAt);
+            }
+        }
+
         lock (_lock)
         {
             foreach (var q in _store.Questions)
@@ -409,9 +420,9 @@ public class CommunityFeatureService
             var score = trust.TrustScore + (kv.Value.Reviews * 12) + (kv.Value.Helpful * 5);
             var streak = Math.Max(1, kv.Value.ActiveDays.Count);
             var badge = score >= 350 ? "City Legend"
-                : score >= 220 ? "Top Local Scout"
-                : score >= 140 ? "Verified Contributor"
-                : "Rising Reviewer";
+                : score >= 220 ? "Top Trusted User"
+                : trust.IsTrustedUser || score >= 140 ? "Trusted User"
+                : "Active Member";
 
             entries.Add(new LeaderboardEntry
             {

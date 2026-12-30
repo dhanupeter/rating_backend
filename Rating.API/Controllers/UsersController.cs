@@ -26,12 +26,23 @@ public class UsersController : ControllerBase
         try
         {
             var notifs = await _engagementService.GetNotificationsAsync(userId);
+            var trust = await _engagementService.CalculateTrustScoreAsync(userId);
             var ratingCount = notifs.Count(n => string.Equals(n.Type, "RATING", StringComparison.OrdinalIgnoreCase));
             var likeCount = notifs.Count(n => string.Equals(n.Type, "LIKE", StringComparison.OrdinalIgnoreCase));
             var liveReviews = Math.Max(profile.VerifiedReviewsCount ?? 0, ratingCount);
             var liveHelpful = Math.Max(profile.HelpfulVotesCount ?? 0, likeCount);
             profile.VerifiedReviewsCount = liveReviews;
             profile.HelpfulVotesCount = liveHelpful;
+            profile.ReputationScore = Math.Max(profile.ReputationScore ?? 100, trust.TrustScore);
+
+            var activityBadges = new List<string>();
+            if (trust.IsTrustedUser) activityBadges.Add("Trusted User");
+            if (trust.IssuesReported > 0) activityBadges.Add("Issue Reporter");
+            if (trust.IssuesFixed > 0 || trust.VerificationsGiven > 0) activityBadges.Add("Issue Fixer");
+            if (trust.CommentsActivity > 0) activityBadges.Add("Active Commenter");
+            if (liveReviews > 0) activityBadges.Add("Community Reviewer");
+            if (activityBadges.Count == 0) activityBadges.Add("Community Member");
+            profile.Badges = activityBadges;
         }
         catch { }
         return Ok(profile);

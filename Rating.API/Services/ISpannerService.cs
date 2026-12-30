@@ -1,4 +1,4 @@
-﻿using Rating.API.Models;
+using Rating.API.Models;
 using Rating.API.DTOs;
 
 namespace Rating.API.Services;
@@ -26,6 +26,7 @@ public interface ISpannerService
     Task<Issue> CreateIssueAsync(CreateIssueRequest request);
     Task<bool> ConfirmIssueAsync(string issueId, string userId);
     Task<Issue?> UpdateIssueStatusAsync(string issueId, UpdateIssueStatusRequest request);
+    Task<(bool Ok, string? Error)> DeleteIssueAsync(string issueId, string actorUserId);
 
     // User Profile
     Task<UserProfile> GetUserProfileAsync(string userId);

@@ -98,8 +98,8 @@ public class CommunityController(CommunityFeatureService community) : Controller
             string.IsNullOrWhiteSpace(dto.ResponseText))
             return BadRequest(new { message = "entityId, responderUserId, and responseText are required" });
         var created = community.AddOwnerResponse(
-            dto.EntityId, dto.ResponderUserId, dto.ResponderName ?? "Verified Owner",
-            dto.RoleLabel ?? "Verified Owner", dto.ResponseText, dto.ProofPhotoUrl);
+            dto.EntityId, dto.ResponderUserId, dto.ResponderName ?? "Owner",
+            dto.RoleLabel ?? "Owner", dto.ResponseText, dto.ProofPhotoUrl);
         return Ok(created);
     }
 

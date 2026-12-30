@@ -73,7 +73,7 @@ public class ReviewsController : ControllerBase
             Body = !string.IsNullOrWhiteSpace(ratedEntity?.Name)
                 ? $"Your {request.OverallRating:0.0}-star rating for {ratedEntity!.Name} is now live."
                 : $"Your {request.OverallRating:0.0}-star rating is now live.",
-            DetailMessage = request.ReviewText ?? "Thanks for contributing a verified rating!",
+            DetailMessage = request.ReviewText ?? "Thanks for sharing your review!",
             Type = "RATING",
             ActorUserId = request.UserId,
             TargetType = ratedEntity?.EntityType ?? "ENTITY",

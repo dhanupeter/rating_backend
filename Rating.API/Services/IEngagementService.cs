@@ -98,12 +98,17 @@ public class TrustScoreBreakdown
     public string UserId { get; set; } = string.Empty;
     public int TrustScore { get; set; }
     public int BaseScore { get; set; } = 100;
-    public int LikesReceived { get; set; }
+    public int IssuesReported { get; set; }
+    public int IssuesFixed { get; set; }
+    public int CommentsGiven { get; set; }
     public int CommentsReceived { get; set; }
+    public int CommentsActivity { get; set; }
+    public int LikesReceived { get; set; }
     public int PositiveIssueResponses { get; set; }
     public int VerificationsGiven { get; set; }
     public int LikesAndCommentsGiven { get; set; }
-    public string Tier { get; set; } = "New Member";
+    public bool IsTrustedUser { get; set; }
+    public string Tier { get; set; } = "Active Member";
 }
 
 public interface IEngagementService
