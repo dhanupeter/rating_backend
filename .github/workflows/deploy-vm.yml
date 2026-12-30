@@ -1,12 +1,10 @@
 name: Build & Deploy Rating Backend to VM
 
 on:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - "**.md"
   workflow_dispatch:
+  push:
+    tags:
+      - "v*"
 
 jobs:
   build-and-verify:
