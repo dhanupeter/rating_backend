@@ -58,6 +58,9 @@ public class CreateIssueRequest
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public string ImageUrl { get; set; } = string.Empty;
+    public string? ProductUrl { get; set; }
+    public string? SuggestedAction { get; set; }
+    public string? SourcePlatform { get; set; }
     public string ReportedByUserId { get; set; } = string.Empty;
     public string ReportedByUserName { get; set; } = string.Empty;
 }

@@ -1,4 +1,4 @@
-﻿namespace Rating.API.Models;
+namespace Rating.API.Models;
 
 public class Issue
 {
@@ -16,6 +16,9 @@ public class Issue
     public string ReportedByUserName { get; set; } = string.Empty;
     public string? OfficialResponse { get; set; }
     public string? RespondedBy { get; set; }
+    public string? ProductUrl { get; set; }
+    public string? SuggestedAction { get; set; }
+    public string SourcePlatform { get; set; } = "Civic";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
