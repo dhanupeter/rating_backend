@@ -240,6 +240,116 @@ async Task<IResult> RenderProfileDeepLinkPage(string userId, ISpannerService spa
 app.MapGet("/u/{userId}", RenderProfileDeepLinkPage);
 app.MapGet("/profile/{userId}", RenderProfileDeepLinkPage);
 
+// App Version & Automatic Play Store Update Notification Endpoints
+var appVersionLock = new object();
+var appVersionPath = Path.Combine(AppContext.BaseDirectory, "data", "app_version.json");
+const string defaultPlayStoreUrl = "https://play.google.com/store/apps/details?id=com.ratingplatform.rating";
+
+AppVersionState ReadAppVersionState()
+{
+    lock (appVersionLock)
+    {
+        try
+        {
+            if (File.Exists(appVersionPath))
+            {
+                var json = File.ReadAllText(appVersionPath);
+                var parsed = System.Text.Json.JsonSerializer.Deserialize<AppVersionState>(
+                    json,
+                    new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (parsed != null) return parsed;
+            }
+        }
+        catch { }
+        return new AppVersionState
+        {
+            LatestBuildNumber = 1,
+            LatestVersionName = "1.0.1",
+            MinRequiredBuildNumber = 0,
+            PlayStoreUrl = defaultPlayStoreUrl,
+            ReleaseNotes = "New improvements, bug fixes, and features are ready on Google Play!",
+            ForceUpdate = false,
+            UpdatedAt = DateTime.UtcNow,
+        };
+    }
+}
+
+void WriteAppVersionState(AppVersionState state)
+{
+    lock (appVersionLock)
+    {
+        var dir = Path.GetDirectoryName(appVersionPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var tmp = appVersionPath + ".tmp";
+        File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(state));
+        File.Move(tmp, appVersionPath, overwrite: true);
+    }
+}
+
+app.MapGet("/api/app-version", () => Results.Ok(ReadAppVersionState()));
+
+app.MapPost("/api/app-version", async (AppVersionUpdateRequest req, INotificationService notifications) =>
+{
+    var current = ReadAppVersionState();
+    var nextBuild = req.LatestBuildNumber > 0 ? req.LatestBuildNumber : current.LatestBuildNumber;
+    var nextState = new AppVersionState
+    {
+        LatestBuildNumber = nextBuild,
+        LatestVersionName = string.IsNullOrWhiteSpace(req.LatestVersionName) ? current.LatestVersionName : req.LatestVersionName.Trim(),
+        MinRequiredBuildNumber = req.MinRequiredBuildNumber ?? current.MinRequiredBuildNumber,
+        PlayStoreUrl = string.IsNullOrWhiteSpace(req.PlayStoreUrl) ? defaultPlayStoreUrl : req.PlayStoreUrl.Trim(),
+        ReleaseNotes = string.IsNullOrWhiteSpace(req.ReleaseNotes)
+            ? "A new version of Rating is available on Google Play. Tap to update!"
+            : req.ReleaseNotes.Trim(),
+        ForceUpdate = req.ForceUpdate ?? false,
+        UpdatedAt = DateTime.UtcNow,
+    };
+    WriteAppVersionState(nextState);
+
+    if (req.NotifyUsers ?? true)
+    {
+        try
+        {
+            await notifications.SendPushNotificationAsync(
+                title: $"New Rating Update Ready (v{nextState.LatestVersionName})",
+                body: $"{nextState.ReleaseNotes} — Tap to update on Google Play.",
+                topic: "app_updates",
+                data: new Dictionary<string, string>
+                {
+                    ["type"] = "APP_UPDATE",
+                    ["playStoreUrl"] = nextState.PlayStoreUrl,
+                    ["buildNumber"] = nextState.LatestBuildNumber.ToString(),
+                    ["versionName"] = nextState.LatestVersionName,
+                });
+        }
+        catch { }
+    }
+
+    return Results.Ok(nextState);
+});
+
 app.MapControllers();
 
 app.Run();
+
+public class AppVersionState
+{
+    public int LatestBuildNumber { get; set; } = 1;
+    public string LatestVersionName { get; set; } = "1.0.1";
+    public int MinRequiredBuildNumber { get; set; } = 0;
+    public string PlayStoreUrl { get; set; } = "https://play.google.com/store/apps/details?id=com.ratingplatform.rating";
+    public string ReleaseNotes { get; set; } = string.Empty;
+    public bool ForceUpdate { get; set; } = false;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class AppVersionUpdateRequest
+{
+    public int LatestBuildNumber { get; set; }
+    public string? LatestVersionName { get; set; }
+    public int? MinRequiredBuildNumber { get; set; }
+    public string? PlayStoreUrl { get; set; }
+    public string? ReleaseNotes { get; set; }
+    public bool? ForceUpdate { get; set; }
+    public bool? NotifyUsers { get; set; }
+}
