@@ -91,7 +91,8 @@ public class SocialController(SocialPlatformService social) : ControllerBase
     public IActionResult GetConversations([FromQuery] string userId) => Ok(social.GetConversations(userId));
 
     [HttpGet("chat/conversations/{conversationId}/messages")]
-    public IActionResult GetMessages(string conversationId) => Ok(social.GetMessages(conversationId));
+    public IActionResult GetMessages(string conversationId, [FromQuery] int? page = null, [FromQuery] int? limit = null)
+        => Ok(social.GetMessages(conversationId, page, limit));
 
     [HttpPost("chat/conversations/{conversationId}/messages")]
     public async Task<IActionResult> SendMessage(string conversationId, [FromBody] SendChatMessageDto dto)
@@ -100,9 +101,28 @@ public class SocialController(SocialPlatformService social) : ControllerBase
             return BadRequest(new { message = "senderUserId and receiverUserId are required" });
         var (ok, error, msg) = await social.SendMessageAsync(
             conversationId, dto.SenderUserId, dto.ReceiverUserId, dto.MessageText,
-            dto.MessageType ?? "TEXT", dto.MediaUrl, dto.SharedTargetId);
+            dto.MessageType ?? "TEXT", dto.MediaUrl, dto.SharedTargetId, dto.ReplyToMessageId, dto.ReplyPreview);
         if (!ok) return StatusCode(403, new { message = error });
         return Ok(msg);
+    }
+
+    [HttpPost("chat/conversations/{conversationId}/messages/{messageId}/react")]
+    public IActionResult ReactToMessage(string conversationId, string messageId, [FromBody] ChatReactionDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.UserId) || string.IsNullOrWhiteSpace(dto.Emoji))
+            return BadRequest(new { message = "userId and emoji are required" });
+        var updated = social.ReactToMessage(conversationId, messageId, dto.UserId, dto.Emoji);
+        if (updated == null) return NotFound(new { message = "Message not found" });
+        return Ok(updated);
+    }
+
+    [HttpPost("chat/conversations/{conversationId}/read")]
+    public IActionResult MarkConversationRead(string conversationId, [FromQuery] string userId)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+            return BadRequest(new { message = "userId is required" });
+        var marked = social.MarkConversationRead(conversationId, userId);
+        return Ok(new { success = true, markedRead = marked });
     }
 }
 
@@ -112,4 +132,5 @@ public record FollowRespondDto(string? Action);
 public record HideItemDto(string UserId, string? TargetType, string TargetId, string? Reason = null);
 public record SubmitReportDto(string ReporterUserId, string? TargetType, string TargetId, string? TargetOwnerUserId, string? ViolationType, string? Details, string? ProofPhotoUrl = null);
 public record ResolveReportDto(string? Status, string? ReviewedBy, string? ResolutionNote);
-public record SendChatMessageDto(string SenderUserId, string ReceiverUserId, string? MessageText, string? MessageType = "TEXT", string? MediaUrl = null, string? SharedTargetId = null);
+public record SendChatMessageDto(string SenderUserId, string ReceiverUserId, string? MessageText, string? MessageType = "TEXT", string? MediaUrl = null, string? SharedTargetId = null, string? ReplyToMessageId = null, string? ReplyPreview = null);
+public record ChatReactionDto(string UserId, string Emoji);

@@ -56,8 +56,9 @@ public class EngagementService : IEngagementService
     {
         try
         {
-            var json = JsonSerializer.Serialize(_store, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(_storePath, json);
+            var tmp = $"{_storePath}.tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(_store));
+            File.Move(tmp, _storePath, overwrite: true);
         }
         catch (Exception ex)
         {
@@ -419,6 +420,35 @@ public class EngagementService : IEngagementService
                 .OrderByDescending(c => c.CreatedAt)
                 .ToList();
             return Task.FromResult(list);
+        }
+    }
+
+    public Task<CommentRecord?> ToggleCommentReactionAsync(string commentId, string userId, string emoji)
+    {
+        var cleanEmoji = string.IsNullOrWhiteSpace(emoji) ? "👍" : emoji.Trim();
+        lock (_lock)
+        {
+            var comment = _store.Comments.FirstOrDefault(c => c.CommentId == commentId && !c.IsDeleted);
+            if (comment == null) return Task.FromResult<CommentRecord?>(null);
+            comment.Reactions ??= new Dictionary<string, List<string>>();
+            if (!comment.Reactions.TryGetValue(cleanEmoji, out var users))
+            {
+                users = new List<string>();
+                comment.Reactions[cleanEmoji] = users;
+            }
+            var existing = users.FirstOrDefault(u => string.Equals(u, userId, StringComparison.OrdinalIgnoreCase));
+            if (existing != null)
+            {
+                users.Remove(existing);
+                if (users.Count == 0) comment.Reactions.Remove(cleanEmoji);
+            }
+            else
+            {
+                users.Add(userId);
+            }
+            comment.LikesCount = comment.Reactions.Values.Sum(v => v.Count);
+            SaveStoreLocked();
+            return Task.FromResult<CommentRecord?>(comment);
         }
     }
 

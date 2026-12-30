@@ -7,6 +7,10 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHttpClient();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+});
 
 // Core Services
 builder.Services.AddSingleton<ISpannerService, SpannerService>();
@@ -19,6 +23,7 @@ builder.Services.AddSingleton<IBigQueryAnalyticsService, BigQueryAnalyticsServic
 builder.Services.AddSingleton<IBigQueryWriter, BigQueryWriter>();
 builder.Services.AddSingleton<IEngagementService, EngagementService>();
 builder.Services.AddSingleton<SocialPlatformService>();
+builder.Services.AddSingleton<CommunityFeatureService>();
 
 // CORS configuration for Flutter mobile & web clients
 builder.Services.AddCors(options =>
@@ -32,6 +37,8 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+app.UseResponseCompression();
 
 // Protect Swagger behind Email OTP login gate (admin@connectnexa.in)
 app.UseMiddleware<Rating.API.Middleware.SwaggerOtpGateMiddleware>();

@@ -85,9 +85,30 @@ public class EngagementController : ControllerBase
     }
 
     [HttpGet("comments")]
-    public async Task<ActionResult<List<CommentRecord>>> GetComments([FromQuery] string targetType, [FromQuery] string targetId)
+    public async Task<ActionResult<List<CommentRecord>>> GetComments(
+        [FromQuery] string targetType,
+        [FromQuery] string targetId,
+        [FromQuery] int? page = null,
+        [FromQuery] int? limit = null)
     {
-        return Ok(await _engagement.GetCommentsAsync(targetType, targetId));
+        var list = await _engagement.GetCommentsAsync(targetType, targetId);
+        if (limit.HasValue && limit.Value > 0)
+        {
+            var p = Math.Max(1, page ?? 1);
+            var take = Math.Clamp(limit.Value, 1, 100);
+            list = list.Skip((p - 1) * take).Take(take).ToList();
+        }
+        return Ok(list);
+    }
+
+    [HttpPost("comments/{commentId}/react")]
+    public async Task<ActionResult<CommentRecord>> ReactComment(string commentId, [FromBody] ReactCommentRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.UserId) || string.IsNullOrWhiteSpace(req.Emoji))
+            return BadRequest(new { message = "userId and emoji are required" });
+        var updated = await _engagement.ToggleCommentReactionAsync(commentId, req.UserId, req.Emoji);
+        if (updated == null) return NotFound(new { message = "Comment not found" });
+        return Ok(updated);
     }
 
     // ---- Issue Fixed / Not Fixed Verifications ----
@@ -168,4 +189,10 @@ public class VerifyIssueRequest
     public double? Longitude { get; set; }
     public string? ReporterUserId { get; set; }
     public string? IssueTitle { get; set; }
+}
+
+public class ReactCommentRequest
+{
+    public string UserId { get; set; } = string.Empty;
+    public string Emoji { get; set; } = "👍";
 }

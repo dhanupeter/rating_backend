@@ -476,6 +476,9 @@ public class SpannerService : ISpannerService
             Title = request.Title,
             ReviewText = request.ReviewText,
             VerificationLevel = request.VerificationLevel,
+            SpendRange = string.IsNullOrWhiteSpace(request.SpendRange) ? null : request.SpendRange.Trim(),
+            WaitTime = string.IsNullOrWhiteSpace(request.WaitTime) ? null : request.WaitTime.Trim(),
+            WarningTag = string.IsNullOrWhiteSpace(request.WarningTag) ? null : request.WarningTag.Trim(),
             HelpfulVotes = 0,
             CriteriaRatings = request.CriteriaRatings.Select(r => new ReviewRating
             {

@@ -44,6 +44,7 @@ public class CommentRecord
     public string? AttachmentName { get; set; }
     public string? AttachmentType { get; set; } // IMAGE, VIDEO, FILE
     public int LikesCount { get; set; }
+    public Dictionary<string, List<string>> Reactions { get; set; } = new();
     public bool IsDeleted { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
@@ -118,6 +119,7 @@ public interface IEngagementService
 
     Task<CommentRecord> AddCommentAsync(string targetType, string targetId, string? parentCommentId, string userId, string userName, string commentText, string? ownerUserId, string? targetTitle, string? mediaUrl = null, string? attachmentName = null, string? attachmentType = null);
     Task<List<CommentRecord>> GetCommentsAsync(string targetType, string targetId);
+    Task<CommentRecord?> ToggleCommentReactionAsync(string commentId, string userId, string emoji);
 
     Task<IssueVerificationRecord> VerifyIssueAsync(string issueId, string userId, string userName, string verdict, string? notes, string? proofPhotoUrl, double? latitude, double? longitude, string? reporterUserId, string? issueTitle);
     Task<IssueVerificationSummary> GetIssueVerificationsAsync(string issueId);

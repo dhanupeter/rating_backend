@@ -72,6 +72,9 @@ public class ChatMessageRecord
     public string? MessageText { get; set; }
     public string? MediaUrl { get; set; }
     public string? SharedTargetId { get; set; }
+    public string? ReplyToMessageId { get; set; }
+    public string? ReplyPreview { get; set; }
+    public Dictionary<string, List<string>> Reactions { get; set; } = new();
     public bool IsRead { get; set; }
     public DateTime? ReadAt { get; set; }
     public bool IsDeleted { get; set; }
@@ -121,7 +124,12 @@ public class SocialPlatformService
 
     private void SaveLocked()
     {
-        try { File.WriteAllText(_storePath, JsonSerializer.Serialize(_store, new JsonSerializerOptions { WriteIndented = true })); }
+        try
+        {
+            var tmp = $"{_storePath}.tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(_store));
+            File.Move(tmp, _storePath, overwrite: true);
+        }
         catch (Exception ex) { _logger.LogError(ex, "Failed to save social_store.json"); }
     }
 
@@ -444,7 +452,8 @@ public class SocialPlatformService
     }
 
     public async Task<(bool Ok, string? Error, ChatMessageRecord? Message)> SendMessageAsync(
-        string conversationId, string senderId, string receiverId, string? text, string messageType = "TEXT", string? mediaUrl = null, string? sharedTargetId = null)
+        string conversationId, string senderId, string receiverId, string? text, string messageType = "TEXT",
+        string? mediaUrl = null, string? sharedTargetId = null, string? replyToMessageId = null, string? replyPreview = null)
     {
         if (!CanUsersChat(senderId, receiverId))
             return (false, "Direct chat is locked until a follow request is accepted.", null);
@@ -465,6 +474,8 @@ public class SocialPlatformService
                 MessageText = cleanText,
                 MediaUrl = mediaUrl,
                 SharedTargetId = sharedTargetId,
+                ReplyToMessageId = string.IsNullOrWhiteSpace(replyToMessageId) ? null : replyToMessageId.Trim(),
+                ReplyPreview = string.IsNullOrWhiteSpace(replyPreview) ? null : replyPreview.Trim(),
             };
             _store.Messages.Add(msg);
             conv.LastMessageText = cleanText ?? $"[{msg.MessageType}]";
@@ -500,10 +511,68 @@ public class SocialPlatformService
         return (true, null, msg);
     }
 
-    public List<ChatMessageRecord> GetMessages(string conversationId)
+    public List<ChatMessageRecord> GetMessages(string conversationId, int? page = null, int? limit = null)
     {
         lock (_lock)
-            return _store.Messages.Where(m => m.ConversationId == conversationId && !m.IsDeleted)
-                .OrderBy(m => m.CreatedAt).ToList();
+        {
+            IEnumerable<ChatMessageRecord> q = _store.Messages
+                .Where(m => m.ConversationId == conversationId && !m.IsDeleted)
+                .OrderBy(m => m.CreatedAt);
+            if (limit.HasValue && limit.Value > 0)
+            {
+                var p = Math.Max(1, page ?? 1);
+                var take = Math.Clamp(limit.Value, 1, 200);
+                q = q.Skip((p - 1) * take).Take(take);
+            }
+            return q.ToList();
+        }
+    }
+
+    public ChatMessageRecord? ReactToMessage(string conversationId, string messageId, string userId, string emoji)
+    {
+        var cleanEmoji = string.IsNullOrWhiteSpace(emoji) ? "👍" : emoji.Trim();
+        lock (_lock)
+        {
+            var msg = _store.Messages.FirstOrDefault(m => m.ConversationId == conversationId && m.MessageId == messageId && !m.IsDeleted);
+            if (msg == null) return null;
+            msg.Reactions ??= new Dictionary<string, List<string>>();
+            if (!msg.Reactions.TryGetValue(cleanEmoji, out var users))
+            {
+                users = new List<string>();
+                msg.Reactions[cleanEmoji] = users;
+            }
+            var existing = users.FirstOrDefault(u => string.Equals(u, userId, StringComparison.OrdinalIgnoreCase));
+            if (existing != null)
+            {
+                users.Remove(existing);
+                if (users.Count == 0) msg.Reactions.Remove(cleanEmoji);
+            }
+            else
+            {
+                users.Add(userId);
+            }
+            SaveLocked();
+            return msg;
+        }
+    }
+
+    public int MarkConversationRead(string conversationId, string readerUserId)
+    {
+        lock (_lock)
+        {
+            var now = DateTime.UtcNow;
+            var count = 0;
+            foreach (var m in _store.Messages.Where(m =>
+                m.ConversationId == conversationId &&
+                string.Equals(m.ReceiverUserId, readerUserId, StringComparison.OrdinalIgnoreCase) &&
+                !m.IsRead))
+            {
+                m.IsRead = true;
+                m.ReadAt = now;
+                count++;
+            }
+            if (count > 0) SaveLocked();
+            return count;
+        }
     }
 }

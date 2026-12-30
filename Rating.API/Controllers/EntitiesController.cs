@@ -38,7 +38,9 @@ public class EntitiesController : ControllerBase
         [FromQuery] string? type,
         [FromQuery] string? category,
         [FromQuery] string? search,
-        [FromQuery] string? viewerUserId)
+        [FromQuery] string? viewerUserId,
+        [FromQuery] int? page = null,
+        [FromQuery] int? limit = null)
     {
         var entities = await _spannerService.GetAllEntitiesAsync(type, category, viewerUserId);
         if (!string.IsNullOrWhiteSpace(search))
@@ -53,6 +55,12 @@ public class EntitiesController : ControllerBase
                         (l.City?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
                         (l.Name?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)))
                 .ToList();
+        }
+        if (limit.HasValue && limit.Value > 0)
+        {
+            var p = Math.Max(1, page ?? 1);
+            var take = Math.Clamp(limit.Value, 1, 100);
+            entities = entities.Skip((p - 1) * take).Take(take).ToList();
         }
         return Ok(entities);
     }

@@ -27,6 +27,9 @@ public class CreateReviewRequest
     public DateTime? ExperienceDate { get; set; }
     public string LocationId { get; set; } = string.Empty;
     public int VerificationLevel { get; set; } = 0;
+    public string? SpendRange { get; set; }
+    public string? WaitTime { get; set; }
+    public string? WarningTag { get; set; }
     public List<CriteriaScoreRequest> CriteriaRatings { get; set; } = new();
     public List<MediaUploadRequest> MediaItems { get; set; } = new();
 }
