@@ -1,12 +1,10 @@
 # Rating Backend — Release Notes & Branching Workflow
 
 ## Branching & Cost-Saving Release Process
-- **Auto-deploy on push to `main` is disabled** to avoid unnecessary GitHub Actions minutes and Docker/VM rebuilds.
-- **Every change goes on a new branch**: `feat/<short-name>` or `fix/<short-name>`.
-- **Deploy only when ready**, either:
-  1. Push a release tag (`git tag v1.0.x && git push origin v1.0.x`), or
-  2. Run **Actions → Build & Deploy Rating Backend to VM → Run workflow** manually in GitHub.
-- After every push/release, append a short entry below.
+- **`stage` branch (work here):** All daily changes and pushes go to `stage` (or feature branches merged into `stage`). Pushing to `stage` does **NOT** trigger any Docker build or VM deploy (zero CI cost).
+- **`main` branch (production auto-deploy):** Merging `stage` into `main` automatically builds & deploys to the `connectnexa-india` VM.
+- Manual trigger (**Actions → Run workflow**) and `v*` release tags also work anytime.
+- After every push/merge, append a short entry below.
 
 ---
 
