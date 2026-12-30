@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Rating.API.DTOs;
 using Rating.API.Models;
 using Rating.API.Services;
@@ -64,16 +64,20 @@ public class ReviewsController : ControllerBase
             ["occurred_at"] = DateTime.UtcNow,
         }, request.UserId, "REVIEW_SUBMITTED");
 
+        var ratedEntity = await _spannerService.GetEntityByIdAsync(entityId);
+        var entityTitle = !string.IsNullOrWhiteSpace(ratedEntity?.Name) ? ratedEntity!.Name : "Rating Published";
         await _engagementService.CreateNotificationAsync(new NotificationRecord
         {
             UserId = request.UserId,
-            Title = "Rating Published",
-            Body = $"Your {request.OverallRating:0.0}-star rating is now live.",
+            Title = entityTitle,
+            Body = !string.IsNullOrWhiteSpace(ratedEntity?.Name)
+                ? $"Your {request.OverallRating:0.0}-star rating for {ratedEntity!.Name} is now live."
+                : $"Your {request.OverallRating:0.0}-star rating is now live.",
             DetailMessage = request.ReviewText ?? "Thanks for contributing a verified rating!",
             Type = "RATING",
             ActorUserId = request.UserId,
-            TargetType = "REVIEW",
-            TargetId = review.ReviewId,
+            TargetType = ratedEntity?.EntityType ?? "ENTITY",
+            TargetId = entityId,
             PointsDelta = 10,
         });
 
