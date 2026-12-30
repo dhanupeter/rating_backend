@@ -9,6 +9,7 @@
       "Rating.API/1.0.0": {
         "dependencies": {
           "FirebaseAdmin": "3.1.0",
+          "Google.Cloud.BigQuery.V2": "3.10.0",
           "Google.Cloud.Spanner.Data": "5.12.0",
           "Microsoft.AspNetCore.OpenApi": "8.0.23",
           "Swashbuckle.AspNetCore": "6.6.2"
@@ -20,8 +21,7 @@
       "FirebaseAdmin/3.1.0": {
         "dependencies": {
           "Google.Api.Gax.Rest": "4.8.0",
-          "Google.Apis.Auth": "1.72.0",
-          "System.Collections.Immutable": "8.0.0"
+          "Google.Apis.Auth": "1.72.0"
         },
         "runtime": {
           "lib/net6.0/FirebaseAdmin.dll": {
@@ -44,8 +44,7 @@
       "Google.Api.Gax/4.12.1": {
         "dependencies": {
           "Microsoft.Bcl.AsyncInterfaces": "6.0.0",
-          "Newtonsoft.Json": "13.0.4",
-          "System.Diagnostics.DiagnosticSource": "6.0.2"
+          "Newtonsoft.Json": "13.0.4"
         },
         "runtime": {
           "lib/netstandard2.0/Google.Api.Gax.dll": {
@@ -61,8 +60,7 @@
           "Google.Apis.Auth": "1.72.0",
           "Grpc.Auth": "2.71.0",
           "Grpc.Core.Api": "2.71.0",
-          "Grpc.Net.Client": "2.71.0",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "6.0.0"
+          "Grpc.Net.Client": "2.71.0"
         },
         "runtime": {
           "lib/netstandard2.0/Google.Api.Gax.Grpc.dll": {
@@ -74,8 +72,7 @@
       "Google.Api.Gax.Rest/4.8.0": {
         "dependencies": {
           "Google.Api.Gax": "4.12.1",
-          "Google.Apis.Auth": "1.72.0",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "6.0.0"
+          "Google.Apis.Auth": "1.72.0"
         },
         "runtime": {
           "lib/netstandard2.0/Google.Api.Gax.Rest.dll": {
@@ -108,6 +105,18 @@
           }
         }
       },
+      "Google.Apis.Bigquery.v2/1.67.0.3331": {
+        "dependencies": {
+          "Google.Apis": "1.72.0",
+          "Google.Apis.Auth": "1.72.0"
+        },
+        "runtime": {
+          "lib/net6.0/Google.Apis.Bigquery.v2.dll": {
+            "assemblyVersion": "1.67.0.3331",
+            "fileVersion": "1.67.0.3331"
+          }
+        }
+      },
       "Google.Apis.Core/1.72.0": {
         "dependencies": {
           "Newtonsoft.Json": "13.0.4"
@@ -116,6 +125,18 @@
           "lib/net6.0/Google.Apis.Core.dll": {
             "assemblyVersion": "1.72.0.0",
             "fileVersion": "1.72.0.0"
+          }
+        }
+      },
+      "Google.Cloud.BigQuery.V2/3.10.0": {
+        "dependencies": {
+          "Google.Api.Gax.Rest": "4.8.0",
+          "Google.Apis.Bigquery.v2": "1.67.0.3331"
+        },
+        "runtime": {
+          "lib/netstandard2.0/Google.Cloud.BigQuery.V2.dll": {
+            "assemblyVersion": "3.10.0.0",
+            "fileVersion": "3.10.0.0"
           }
         }
       },
@@ -174,8 +195,7 @@
           "Google.Api.Gax.Grpc": "4.12.1",
           "Google.Cloud.Spanner.Admin.Database.V1": "5.12.0",
           "Google.Cloud.Spanner.Admin.Instance.V1": "5.12.0",
-          "Google.Cloud.Spanner.V1": "5.12.0",
-          "Microsoft.Extensions.Configuration.Abstractions": "8.0.0"
+          "Google.Cloud.Spanner.V1": "5.12.0"
         },
         "runtime": {
           "lib/netstandard2.1/Google.Cloud.Spanner.Data.dll": {
@@ -237,8 +257,7 @@
       },
       "Grpc.Net.Client/2.71.0": {
         "dependencies": {
-          "Grpc.Net.Common": "2.71.0",
-          "Microsoft.Extensions.Logging.Abstractions": "6.0.0"
+          "Grpc.Net.Common": "2.71.0"
         },
         "runtime": {
           "lib/net8.0/Grpc.Net.Client.dll": {
@@ -277,15 +296,6 @@
           }
         }
       },
-      "Microsoft.Extensions.ApiDescription.Server/6.0.5": {},
-      "Microsoft.Extensions.Configuration.Abstractions/8.0.0": {
-        "dependencies": {
-          "Microsoft.Extensions.Primitives": "8.0.0"
-        }
-      },
-      "Microsoft.Extensions.DependencyInjection.Abstractions/6.0.0": {},
-      "Microsoft.Extensions.Logging.Abstractions/6.0.0": {},
-      "Microsoft.Extensions.Primitives/8.0.0": {},
       "Microsoft.OpenApi/1.6.14": {
         "runtime": {
           "lib/netstandard2.0/Microsoft.OpenApi.dll": {
@@ -304,7 +314,6 @@
       },
       "Swashbuckle.AspNetCore/6.6.2": {
         "dependencies": {
-          "Microsoft.Extensions.ApiDescription.Server": "6.0.5",
           "Swashbuckle.AspNetCore.Swagger": "6.6.2",
           "Swashbuckle.AspNetCore.SwaggerGen": "6.6.2",
           "Swashbuckle.AspNetCore.SwaggerUI": "6.6.2"
@@ -348,8 +357,6 @@
           }
         }
       },
-      "System.Collections.Immutable/8.0.0": {},
-      "System.Diagnostics.DiagnosticSource/6.0.2": {},
       "System.Management/7.0.2": {
         "dependencies": {
           "System.CodeDom": "7.0.0"
@@ -426,12 +433,26 @@
       "path": "google.apis.auth/1.72.0",
       "hashPath": "google.apis.auth.1.72.0.nupkg.sha512"
     },
+    "Google.Apis.Bigquery.v2/1.67.0.3331": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-n+7pa1HTVZkaCBNKj0mRWzuKw0UjQSbvvGJ8uJ1R0UClTY1IiuP2+WYTQA2UTXTjiQXwQCxiwi7rwtV0s+9oRg==",
+      "path": "google.apis.bigquery.v2/1.67.0.3331",
+      "hashPath": "google.apis.bigquery.v2.1.67.0.3331.nupkg.sha512"
+    },
     "Google.Apis.Core/1.72.0": {
       "type": "package",
       "serviceable": true,
       "sha512": "sha512-ZmYX1PU0vTKFT42c7gp4zaYcb/0TFAXrt9qw8yEz0wjvaug85+/WddlPTfT525Qei8iIUsF6t4bHYrsb2O7crg==",
       "path": "google.apis.core/1.72.0",
       "hashPath": "google.apis.core.1.72.0.nupkg.sha512"
+    },
+    "Google.Cloud.BigQuery.V2/3.10.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-tZIy6vk9aEjUZu1C4LSjNM4j8JAIlK0qKna47GQZs5AzToLBXoYfJtJuwFZR5xVcuF23oJrcGN+jG/bubbjsRg==",
+      "path": "google.cloud.bigquery.v2/3.10.0",
+      "hashPath": "google.cloud.bigquery.v2.3.10.0.nupkg.sha512"
     },
     "Google.Cloud.Iam.V1/3.5.0": {
       "type": "package",
@@ -531,41 +552,6 @@
       "path": "microsoft.bcl.asyncinterfaces/6.0.0",
       "hashPath": "microsoft.bcl.asyncinterfaces.6.0.0.nupkg.sha512"
     },
-    "Microsoft.Extensions.ApiDescription.Server/6.0.5": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-Ckb5EDBUNJdFWyajfXzUIMRkhf52fHZOQuuZg/oiu8y7zDCVwD0iHhew6MnThjHmevanpxL3f5ci2TtHQEN6bw==",
-      "path": "microsoft.extensions.apidescription.server/6.0.5",
-      "hashPath": "microsoft.extensions.apidescription.server.6.0.5.nupkg.sha512"
-    },
-    "Microsoft.Extensions.Configuration.Abstractions/8.0.0": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-3lE/iLSutpgX1CC0NOW70FJoGARRHbyKmG7dc0klnUZ9Dd9hS6N/POPWhKhMLCEuNN5nXEY5agmlFtH562vqhQ==",
-      "path": "microsoft.extensions.configuration.abstractions/8.0.0",
-      "hashPath": "microsoft.extensions.configuration.abstractions.8.0.0.nupkg.sha512"
-    },
-    "Microsoft.Extensions.DependencyInjection.Abstractions/6.0.0": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-xlzi2IYREJH3/m6+lUrQlujzX8wDitm4QGnUu6kUXTQAWPuZY8i+ticFJbzfqaetLA6KR/rO6Ew/HuYD+bxifg==",
-      "path": "microsoft.extensions.dependencyinjection.abstractions/6.0.0",
-      "hashPath": "microsoft.extensions.dependencyinjection.abstractions.6.0.0.nupkg.sha512"
-    },
-    "Microsoft.Extensions.Logging.Abstractions/6.0.0": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-/HggWBbTwy8TgebGSX5DBZ24ndhzi93sHUBDvP1IxbZD7FDokYzdAr6+vbWGjw2XAfR2EJ1sfKUotpjHnFWPxA==",
-      "path": "microsoft.extensions.logging.abstractions/6.0.0",
-      "hashPath": "microsoft.extensions.logging.abstractions.6.0.0.nupkg.sha512"
-    },
-    "Microsoft.Extensions.Primitives/8.0.0": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-bXJEZrW9ny8vjMF1JV253WeLhpEVzFo1lyaZu1vQ4ZxWUlVvknZ/+ftFgVheLubb4eZPSwwxBeqS1JkCOjxd8g==",
-      "path": "microsoft.extensions.primitives/8.0.0",
-      "hashPath": "microsoft.extensions.primitives.8.0.0.nupkg.sha512"
-    },
     "Microsoft.OpenApi/1.6.14": {
       "type": "package",
       "serviceable": true,
@@ -614,20 +600,6 @@
       "sha512": "sha512-GLltyqEsE5/3IE+zYRP5sNa1l44qKl9v+bfdMcwg+M9qnQf47wK3H0SUR/T+3N4JEQXF3vV4CSuuo0rsg+nq2A==",
       "path": "system.codedom/7.0.0",
       "hashPath": "system.codedom.7.0.0.nupkg.sha512"
-    },
-    "System.Collections.Immutable/8.0.0": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-AurL6Y5BA1WotzlEvVaIDpqzpIPvYnnldxru8oXJU2yFxFUy3+pNXjXd1ymO+RA0rq0+590Q8gaz2l3Sr7fmqg==",
-      "path": "system.collections.immutable/8.0.0",
-      "hashPath": "system.collections.immutable.8.0.0.nupkg.sha512"
-    },
-    "System.Diagnostics.DiagnosticSource/6.0.2": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-6tQaIexFycaotdGn23lf3XJ/eI1GOjQKIvQDRFN9N4pwoNsKnHuXccQ3lnQO6GX8KAb1ic+6ZofJmPdbUVwZag==",
-      "path": "system.diagnostics.diagnosticsource/6.0.2",
-      "hashPath": "system.diagnostics.diagnosticsource.6.0.2.nupkg.sha512"
     },
     "System.Management/7.0.2": {
       "type": "package",

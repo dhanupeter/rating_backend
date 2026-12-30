@@ -1,25 +1,26 @@
 {
   "format": 1,
   "restore": {
-    "D:\\God\\RatingBackend\\Rating.API\\Rating.API.csproj": {}
+    "/home/antigravity/dhanupeter/rating_backend/Rating.API/Rating.API.csproj": {}
   },
   "projects": {
-    "D:\\God\\RatingBackend\\Rating.API\\Rating.API.csproj": {
+    "/home/antigravity/dhanupeter/rating_backend/Rating.API/Rating.API.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\God\\RatingBackend\\Rating.API\\Rating.API.csproj",
+        "projectUniqueName": "/home/antigravity/dhanupeter/rating_backend/Rating.API/Rating.API.csproj",
         "projectName": "Rating.API",
-        "projectPath": "D:\\God\\RatingBackend\\Rating.API\\Rating.API.csproj",
-        "packagesPath": "C:\\Users\\Admin\\.nuget\\packages\\",
-        "outputPath": "D:\\God\\RatingBackend\\Rating.API\\obj\\",
+        "projectPath": "/home/antigravity/dhanupeter/rating_backend/Rating.API/Rating.API.csproj",
+        "packagesPath": "/home/antigravity/.nuget/packages/",
+        "outputPath": "/home/antigravity/dhanupeter/rating_backend/Rating.API/obj/",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\Admin\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "/home/antigravity/.nuget/NuGet/NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net8.0"
         ],
         "sources": {
+          "/usr/lib/dotnet/library-packs": {},
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
@@ -37,7 +38,8 @@
           "enableAudit": "true",
           "auditLevel": "low",
           "auditMode": "direct"
-        }
+        },
+        "SdkAnalysisLevel": "10.0.100"
       },
       "frameworks": {
         "net8.0": {
@@ -46,6 +48,10 @@
             "FirebaseAdmin": {
               "target": "Package",
               "version": "[3.1.0, )"
+            },
+            "Google.Cloud.BigQuery.V2": {
+              "target": "Package",
+              "version": "[3.10.0, )"
             },
             "Google.Cloud.Spanner.Data": {
               "target": "Package",
@@ -71,6 +77,12 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
+          "downloadDependencies": [
+            {
+              "name": "Microsoft.NETCore.App.Host.linux-x64",
+              "version": "[8.0.34, 8.0.34]"
+            }
+          ],
           "frameworkReferences": {
             "Microsoft.AspNetCore.App": {
               "privateAssets": "none"
@@ -79,7 +91,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.417/PortableRuntimeIdentifierGraph.json"
+          "runtimeIdentifierGraphPath": "/usr/lib/dotnet/sdk/10.0.115/PortableRuntimeIdentifierGraph.json"
         }
       }
     }

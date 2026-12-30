@@ -73,12 +73,14 @@ public class EngagementController : ControllerBase
     public async Task<ActionResult<CommentRecord>> AddComment([FromBody] AddCommentRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.TargetType) || string.IsNullOrWhiteSpace(req.TargetId) ||
-            string.IsNullOrWhiteSpace(req.UserId) || string.IsNullOrWhiteSpace(req.CommentText))
-            return BadRequest(new { message = "targetType, targetId, userId, and commentText are required" });
+            string.IsNullOrWhiteSpace(req.UserId) ||
+            (string.IsNullOrWhiteSpace(req.CommentText) && string.IsNullOrWhiteSpace(req.MediaUrl)))
+            return BadRequest(new { message = "targetType, targetId, userId, and commentText or mediaUrl are required" });
 
         var comment = await _engagement.AddCommentAsync(
             req.TargetType, req.TargetId, req.ParentCommentId, req.UserId,
-            req.UserName ?? "Community Member", req.CommentText, req.OwnerUserId, req.TargetTitle);
+            req.UserName ?? "Community Member", req.CommentText ?? string.Empty, req.OwnerUserId, req.TargetTitle,
+            req.MediaUrl, req.AttachmentName, req.AttachmentType);
         return Ok(comment);
     }
 
@@ -147,7 +149,10 @@ public class AddCommentRequest
     public string? ParentCommentId { get; set; }
     public string UserId { get; set; } = string.Empty;
     public string? UserName { get; set; }
-    public string CommentText { get; set; } = string.Empty;
+    public string? CommentText { get; set; }
+    public string? MediaUrl { get; set; }
+    public string? AttachmentName { get; set; }
+    public string? AttachmentType { get; set; }
     public string? OwnerUserId { get; set; }
     public string? TargetTitle { get; set; }
 }

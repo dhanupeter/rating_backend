@@ -455,18 +455,19 @@ public class SocialPlatformService
             var conv = _store.Conversations.FirstOrDefault(c => c.ConversationId == conversationId)
                 ?? EnsureConversationLocked(senderId, receiverId);
 
+            var cleanText = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
             msg = new ChatMessageRecord
             {
                 ConversationId = conv.ConversationId,
                 SenderUserId = senderId,
                 ReceiverUserId = receiverId,
                 MessageType = messageType.ToUpperInvariant(),
-                MessageText = text?.Trim(),
+                MessageText = cleanText,
                 MediaUrl = mediaUrl,
                 SharedTargetId = sharedTargetId,
             };
             _store.Messages.Add(msg);
-            conv.LastMessageText = text?.Trim() ?? $"[{messageType}]";
+            conv.LastMessageText = cleanText ?? $"[{msg.MessageType}]";
             conv.LastMessageAt = msg.CreatedAt;
             SaveLocked();
         }
@@ -489,7 +490,7 @@ public class SocialPlatformService
         {
             UserId = receiverId,
             Title = "New Message",
-            Body = msg.MessageText ?? "Sent an attachment",
+            Body = string.IsNullOrWhiteSpace(msg.MessageText) ? "Sent an attachment" : msg.MessageText,
             Type = "CHAT",
             ActorUserId = senderId,
             TargetType = "CHAT",

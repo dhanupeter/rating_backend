@@ -301,7 +301,8 @@ public class EngagementService : IEngagementService
     }
 
     public async Task<CommentRecord> AddCommentAsync(
-        string targetType, string targetId, string? parentCommentId, string userId, string userName, string commentText, string? ownerUserId, string? targetTitle)
+        string targetType, string targetId, string? parentCommentId, string userId, string userName, string commentText, string? ownerUserId, string? targetTitle,
+        string? mediaUrl = null, string? attachmentName = null, string? attachmentType = null)
     {
         var typeNorm = targetType.Trim().ToUpperInvariant();
         CommentRecord comment;
@@ -319,11 +320,20 @@ public class EngagementService : IEngagementService
                 UserName = string.IsNullOrWhiteSpace(userName) ? "Community Member" : userName,
                 UserNickname = nick,
                 CommentText = commentText.Trim(),
+                MediaUrl = string.IsNullOrWhiteSpace(mediaUrl) ? null : mediaUrl.Trim(),
+                AttachmentName = string.IsNullOrWhiteSpace(attachmentName) ? null : attachmentName.Trim(),
+                AttachmentType = string.IsNullOrWhiteSpace(attachmentType) ? null : attachmentType.Trim().ToUpperInvariant(),
                 CreatedAt = DateTime.UtcNow,
             };
             _store.Comments.Add(comment);
             SaveStoreLocked();
         }
+
+        var summaryText = !string.IsNullOrWhiteSpace(comment.CommentText)
+            ? comment.CommentText
+            : !string.IsNullOrWhiteSpace(comment.AttachmentName)
+                ? $"[Attachment: {comment.AttachmentName}]"
+                : "[Attachment]";
 
         _ = _bq.InsertRowAsync("rating_raw", "comments", new Dictionary<string, object?>
         {
@@ -334,7 +344,7 @@ public class EngagementService : IEngagementService
             ["user_id"] = comment.UserId,
             ["user_name"] = comment.UserName,
             ["user_nickname"] = comment.UserNickname,
-            ["comment_text"] = comment.CommentText,
+            ["comment_text"] = summaryText,
             ["likes_count"] = 0L,
             ["is_deleted"] = false,
         }, comment.UserId, "COMMENT_ADDED");
@@ -350,7 +360,7 @@ public class EngagementService : IEngagementService
                 Body = isSelf
                     ? $"You commented on {label}."
                     : $"{comment.UserNickname ?? comment.UserName} commented on your {label}.",
-                DetailMessage = comment.CommentText,
+                DetailMessage = summaryText,
                 Type = "COMMENT",
                 ActorUserId = userId,
                 ActorName = comment.UserNickname ?? comment.UserName,

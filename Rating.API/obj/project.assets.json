@@ -131,6 +131,23 @@
           }
         }
       },
+      "Google.Apis.Bigquery.v2/1.67.0.3331": {
+        "type": "package",
+        "dependencies": {
+          "Google.Apis": "1.67.0",
+          "Google.Apis.Auth": "1.67.0"
+        },
+        "compile": {
+          "lib/net6.0/Google.Apis.Bigquery.v2.dll": {
+            "related": ".pdb;.xml"
+          }
+        },
+        "runtime": {
+          "lib/net6.0/Google.Apis.Bigquery.v2.dll": {
+            "related": ".pdb;.xml"
+          }
+        }
+      },
       "Google.Apis.Core/1.72.0": {
         "type": "package",
         "dependencies": {
@@ -143,6 +160,23 @@
         },
         "runtime": {
           "lib/net6.0/Google.Apis.Core.dll": {
+            "related": ".pdb;.xml"
+          }
+        }
+      },
+      "Google.Cloud.BigQuery.V2/3.10.0": {
+        "type": "package",
+        "dependencies": {
+          "Google.Api.Gax.Rest": "[4.8.0, 5.0.0)",
+          "Google.Apis.Bigquery.v2": "[1.67.0.3331, 2.0.0)"
+        },
+        "compile": {
+          "lib/netstandard2.0/Google.Cloud.BigQuery.V2.dll": {
+            "related": ".pdb;.xml"
+          }
+        },
+        "runtime": {
+          "lib/netstandard2.0/Google.Cloud.BigQuery.V2.dll": {
             "related": ".pdb;.xml"
           }
         }
@@ -816,6 +850,28 @@
         "lib/netstandard2.0/Google.Apis.Auth.xml"
       ]
     },
+    "Google.Apis.Bigquery.v2/1.67.0.3331": {
+      "sha512": "n+7pa1HTVZkaCBNKj0mRWzuKw0UjQSbvvGJ8uJ1R0UClTY1IiuP2+WYTQA2UTXTjiQXwQCxiwi7rwtV0s+9oRg==",
+      "type": "package",
+      "path": "google.apis.bigquery.v2/1.67.0.3331",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "LICENSE",
+        "NuGetIcon.png",
+        "google.apis.bigquery.v2.1.67.0.3331.nupkg.sha512",
+        "google.apis.bigquery.v2.nuspec",
+        "lib/net462/Google.Apis.Bigquery.v2.dll",
+        "lib/net462/Google.Apis.Bigquery.v2.pdb",
+        "lib/net462/Google.Apis.Bigquery.v2.xml",
+        "lib/net6.0/Google.Apis.Bigquery.v2.dll",
+        "lib/net6.0/Google.Apis.Bigquery.v2.pdb",
+        "lib/net6.0/Google.Apis.Bigquery.v2.xml",
+        "lib/netstandard2.0/Google.Apis.Bigquery.v2.dll",
+        "lib/netstandard2.0/Google.Apis.Bigquery.v2.pdb",
+        "lib/netstandard2.0/Google.Apis.Bigquery.v2.xml"
+      ]
+    },
     "Google.Apis.Core/1.72.0": {
       "sha512": "ZmYX1PU0vTKFT42c7gp4zaYcb/0TFAXrt9qw8yEz0wjvaug85+/WddlPTfT525Qei8iIUsF6t4bHYrsb2O7crg==",
       "type": "package",
@@ -836,6 +892,25 @@
         "lib/netstandard2.0/Google.Apis.Core.dll",
         "lib/netstandard2.0/Google.Apis.Core.pdb",
         "lib/netstandard2.0/Google.Apis.Core.xml"
+      ]
+    },
+    "Google.Cloud.BigQuery.V2/3.10.0": {
+      "sha512": "tZIy6vk9aEjUZu1C4LSjNM4j8JAIlK0qKna47GQZs5AzToLBXoYfJtJuwFZR5xVcuF23oJrcGN+jG/bubbjsRg==",
+      "type": "package",
+      "path": "google.cloud.bigquery.v2/3.10.0",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "LICENSE",
+        "NuGetIcon.png",
+        "google.cloud.bigquery.v2.3.10.0.nupkg.sha512",
+        "google.cloud.bigquery.v2.nuspec",
+        "lib/net462/Google.Cloud.BigQuery.V2.dll",
+        "lib/net462/Google.Cloud.BigQuery.V2.pdb",
+        "lib/net462/Google.Cloud.BigQuery.V2.xml",
+        "lib/netstandard2.0/Google.Cloud.BigQuery.V2.dll",
+        "lib/netstandard2.0/Google.Cloud.BigQuery.V2.pdb",
+        "lib/netstandard2.0/Google.Cloud.BigQuery.V2.xml"
       ]
     },
     "Google.Cloud.Iam.V1/3.5.0": {
@@ -1758,30 +1833,32 @@
   "projectFileDependencyGroups": {
     "net8.0": [
       "FirebaseAdmin >= 3.1.0",
+      "Google.Cloud.BigQuery.V2 >= 3.10.0",
       "Google.Cloud.Spanner.Data >= 5.12.0",
       "Microsoft.AspNetCore.OpenApi >= 8.0.23",
       "Swashbuckle.AspNetCore >= 6.6.2"
     ]
   },
   "packageFolders": {
-    "C:\\Users\\Admin\\.nuget\\packages\\": {}
+    "/home/antigravity/.nuget/packages/": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\God\\RatingBackend\\Rating.API\\Rating.API.csproj",
+      "projectUniqueName": "/home/antigravity/dhanupeter/rating_backend/Rating.API/Rating.API.csproj",
       "projectName": "Rating.API",
-      "projectPath": "D:\\God\\RatingBackend\\Rating.API\\Rating.API.csproj",
-      "packagesPath": "C:\\Users\\Admin\\.nuget\\packages\\",
-      "outputPath": "D:\\God\\RatingBackend\\Rating.API\\obj\\",
+      "projectPath": "/home/antigravity/dhanupeter/rating_backend/Rating.API/Rating.API.csproj",
+      "packagesPath": "/home/antigravity/.nuget/packages/",
+      "outputPath": "/home/antigravity/dhanupeter/rating_backend/Rating.API/obj/",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "C:\\Users\\Admin\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        "/home/antigravity/.nuget/NuGet/NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net8.0"
       ],
       "sources": {
+        "/usr/lib/dotnet/library-packs": {},
         "https://api.nuget.org/v3/index.json": {}
       },
       "frameworks": {
@@ -1799,7 +1876,8 @@
         "enableAudit": "true",
         "auditLevel": "low",
         "auditMode": "direct"
-      }
+      },
+      "SdkAnalysisLevel": "10.0.100"
     },
     "frameworks": {
       "net8.0": {
@@ -1808,6 +1886,10 @@
           "FirebaseAdmin": {
             "target": "Package",
             "version": "[3.1.0, )"
+          },
+          "Google.Cloud.BigQuery.V2": {
+            "target": "Package",
+            "version": "[3.10.0, )"
           },
           "Google.Cloud.Spanner.Data": {
             "target": "Package",
@@ -1833,6 +1915,12 @@
         ],
         "assetTargetFallback": true,
         "warn": true,
+        "downloadDependencies": [
+          {
+            "name": "Microsoft.NETCore.App.Host.linux-x64",
+            "version": "[8.0.34, 8.0.34]"
+          }
+        ],
         "frameworkReferences": {
           "Microsoft.AspNetCore.App": {
             "privateAssets": "none"
@@ -1841,7 +1929,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.417/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "/usr/lib/dotnet/sdk/10.0.115/PortableRuntimeIdentifierGraph.json"
       }
     }
   }
