@@ -708,6 +708,17 @@ public class SpannerService : ISpannerService
     {
         var uid = profile.UserId ?? Guid.NewGuid().ToString("N");
         profile.UserId = uid;
+        if (_users.TryGetValue(uid, out var existing))
+        {
+            if (string.IsNullOrWhiteSpace(profile.Gender) && !string.IsNullOrWhiteSpace(existing.Gender))
+            {
+                profile.Gender = existing.Gender;
+            }
+            if (string.IsNullOrWhiteSpace(profile.PhotoUrl) && !string.IsNullOrWhiteSpace(existing.PhotoUrl))
+            {
+                profile.PhotoUrl = existing.PhotoUrl;
+            }
+        }
         _users[uid] = profile;
 
         if (_useCloudSpanner)

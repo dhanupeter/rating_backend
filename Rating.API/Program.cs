@@ -181,7 +181,10 @@ async Task<IResult> RenderProfileDeepLinkPage(string userId, ISpannerService spa
     var trustPts = profile?.ReputationScore ?? 0;
     var desc = System.Net.WebUtility.HtmlEncode(
         $"Trust Score: {trustPts} pts · View verified reviews, followers & badges on Rating.");
-    var photo = System.Net.WebUtility.HtmlEncode(profile?.PhotoUrl ?? "");
+    var rawPhoto = profile?.PhotoUrl ?? "";
+    var photo = rawPhoto.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+        ? System.Net.WebUtility.HtmlEncode(rawPhoto)
+        : "";
     var ogImageTag = string.IsNullOrWhiteSpace(photo) ? "" : $"<meta property=\"og:image\" content=\"{photo}\" />";
     var avatarHtml = string.IsNullOrWhiteSpace(photo)
         ? $"<div style=\"width:84px;height:84px;border-radius:50%;margin:0 auto 14px;background:linear-gradient(135deg,#FF5A2C,#FFB020);color:#fff;font-size:34px;font-weight:900;display:flex;align-items:center;justify-content:center;\">{name[0]}</div>"

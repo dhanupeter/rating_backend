@@ -10,6 +10,7 @@ public class UserProfile
     public string? Email { get; set; }
     public string? PhoneNumber { get; set; }
     public string? PhotoUrl { get; set; }
+    public string? Gender { get; set; } // MALE, FEMALE, OTHER
     public long? ReputationScore { get; set; } = 100;
     public long? VerifiedReviewsCount { get; set; } = 0;
     public long? HelpfulVotesCount { get; set; } = 0;
