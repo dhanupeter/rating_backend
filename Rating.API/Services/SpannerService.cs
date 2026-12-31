@@ -379,6 +379,9 @@ public class SpannerService : ISpannerService
     {
         var entityId = Guid.NewGuid().ToString("N");
         var validCreator = IsRealUserId(request.CreatedBy) ? request.CreatedBy!.Trim() : null;
+        var rawUrl = !string.IsNullOrWhiteSpace(request.ExternalUrl)
+            ? request.ExternalUrl.Trim()
+            : (!string.IsNullOrWhiteSpace(request.ProductUrl) ? request.ProductUrl.Trim() : null);
         var entity = new Entity
         {
             EntityId = entityId,
@@ -386,6 +389,7 @@ public class SpannerService : ISpannerService
             EntityType = request.EntityType,
             Category = request.Category,
             Description = request.Description,
+            ExternalUrl = rawUrl,
             ImageUrl = request.ImageUrl ?? string.Empty,
             OverallRating = 0.0,
             TotalReviews = 0,
@@ -484,6 +488,7 @@ public class SpannerService : ISpannerService
             SpendRange = string.IsNullOrWhiteSpace(request.SpendRange) ? null : request.SpendRange.Trim(),
             WaitTime = string.IsNullOrWhiteSpace(request.WaitTime) ? null : request.WaitTime.Trim(),
             WarningTag = string.IsNullOrWhiteSpace(request.WarningTag) ? null : request.WarningTag.Trim(),
+            ProductUrl = string.IsNullOrWhiteSpace(request.ProductUrl) ? null : request.ProductUrl.Trim(),
             HelpfulVotes = 0,
             CriteriaRatings = request.CriteriaRatings.Select(r => new ReviewRating
             {

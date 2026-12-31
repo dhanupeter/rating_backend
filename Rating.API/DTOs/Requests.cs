@@ -10,6 +10,7 @@ public class CreateEntityRequest
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public string ExternalUrl { get; set; } = string.Empty;
+    public string? ProductUrl { get; set; }
     public string ImageUrl { get; set; } = string.Empty;
     public string? CreatedBy { get; set; }
     public string? CreatedByName { get; set; }
@@ -30,6 +31,7 @@ public class CreateReviewRequest
     public string? SpendRange { get; set; }
     public string? WaitTime { get; set; }
     public string? WarningTag { get; set; }
+    public string? ProductUrl { get; set; }
     public List<CriteriaScoreRequest> CriteriaRatings { get; set; } = new();
     public List<MediaUploadRequest> MediaItems { get; set; } = new();
 }

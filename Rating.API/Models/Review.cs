@@ -15,6 +15,7 @@ public class Review
     public string? SpendRange { get; set; } // e.g., ₹0-₹200, ₹200-₹500, ₹500-₹1000, ₹1000+
     public string? WaitTime { get; set; }   // e.g., No Wait, ~10 min, ~20 min, Busy 30m+
     public string? WarningTag { get; set; } // e.g., Overcharged, Hidden Fees, Fake Parts, Long Delay
+    public string? ProductUrl { get; set; } // Optional product or place URL checked & attached to review
     public long HelpfulVotes { get; set; }
     public bool IsModerated { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
